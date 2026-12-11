@@ -15,6 +15,7 @@ import { airportSuppressionSignature } from './airport-suppression.js';
 import { createDlrProfile } from './dlr-profile.js';
 import { createPhoneViewport } from './phone-viewport.js';
 import { createPhoneLandmarkBatches } from './phone-landmark-batches.js';
+import { installTerrainRenderChunks } from './terrain-render-chunks.js';
 import { createPhoneCityBatches } from './phone-city-batches.js';
 import { createFrameTimeReadout } from './frame-time-readout.js';
 import { createMotorway, createMotorwaySteps, MOTORWAY_REPLACED_BRIDGES } from './m25-motorway.js';
@@ -975,6 +976,7 @@ twinTunnelOffset = twinTunnelsEnabled ? tunnelOffsetM : 0;
 // Set by the terrain loader when/if a terrain mesh exists.
 let applyTerrainOpacity = null;
 let terrain = null;
+let terrainRenderChunks = null;
 
 function getUrlNumberParam(key) {
   const sp = new URLSearchParams(location.search);
@@ -1521,6 +1523,7 @@ function s21TryStartGeologyWork() {
       lakeInteriorMask.install(result.topMat,result.mesh);lakeInteriorMask.install(result.undersideMat,result.undersideMesh);
       scene.add(result.mesh);
       if (result.undersideMesh) scene.add(result.undersideMesh);
+      terrainRenderChunks = installTerrainRenderChunks(scene, [result.mesh]);
       // ── s25:E ──
       // Contours are marched over the whole terrain grid, which runs past the
       // map edge; drop the segments beyond the cliff (sprint 25Sep26f).
@@ -5078,13 +5081,14 @@ function tick(frameTime) {
     setLegibilityCssHeight(null);
   } else {
   // ── /s21:L ──
+  if (!intro.isRunning()) terrainRenderChunks?.prepare();
   phoneCityBatches?.prepare(bakedMeshes, bakedBuilder?.isDone() && !intro.isRunning());
   phoneLandmarkBatches?.prepare(landmarkGroup,bakedBuilder?.isDone() && !intro.isRunning(),getBuildingHeightScale());
   phoneCityBatches?.begin(!intro.isRunning(),camera,sunSystem.status.active);
   phoneLandmarkBatches?.begin(!intro.isRunning());
   try {
   lakeInteriorMask.render(() => undergroundCull.render(economies.on('underAbove') ? s02CullMode : false, () => (s21V2Mask ? s21V2Mask.render(() => composer.render(dt)) : composer.render(dt)))); // s21:V2 (the mask) s02:T: 'full' exactly when _aboveGroundView, else 'lines' or null
-  } finally { phoneCityBatches?.end(); phoneLandmarkBatches?.end(); }
+  } finally { terrainRenderChunks?.restore(); phoneCityBatches?.end(); phoneLandmarkBatches?.end(); }
   frameTimeReadout?.update(frameTime);
   // ── s16:R ──
   setLegibilityCssHeight(null);
