@@ -72,3 +72,41 @@ test('reverse prefix search matches the original visible-tile prefix across came
   assert.equal(actual,expected,'pose '+sample);b.end();
  }
 });
+
+test('unseen phone batches surrender GPU matrices after a grace period and draw again unchanged',()=>{
+ const {group,tiles}=fixture();let clock=0;
+ const b=createPhoneCityBatches({now:()=>clock,releaseAfterMs:5000});b.prepare(tiles,true);
+ const batch=group.children.find(m=>m.name.startsWith('phone-city-batch'));
+ const matrices=batch.instanceMatrix.array.slice(),batchAttribute=batch.instanceMatrix,sourceAttributes=tiles.map(m=>m.instanceMatrix);
+ let disposals=0;batch.addEventListener('dispose',()=>disposals++);
+ const camera=new THREE.PerspectiveCamera(55,1,1,10000);
+ const face=x=>{camera.position.set(x<0?-500:500,20,0);camera.lookAt(x,20,0);camera.updateMatrixWorld(true);};
+ face(1500);b.begin(true,camera,false);assert.ok(batch.count>0);b.end();
+ face(-10000);b.begin(true,camera,false);assert.equal(batch.count,0);b.end();
+ clock=4999;b.begin(true,camera,false);b.end();assert.equal(disposals,0,'brief turns retain the upload');
+ clock=5000;b.begin(true,camera,false);b.end();assert.equal(disposals,1);
+ assert.notEqual(batch.instanceMatrix,batchAttribute,'renew the attribute identity so r161 rebinds the recreated GL buffer');
+ assert.equal(batch.instanceMatrix.array,batchAttribute.array,'renewing the attribute never copies CPU matrices');
+ clock=20000;b.begin(true,camera,false);b.end();assert.equal(disposals,1,'an absent GPU copy is not disposed repeatedly');
+ face(1500);b.begin(true,camera,false);assert.equal(batch.count,2);assert.equal(batch.visible,true);b.end();
+ assert.deepEqual(batch.instanceMatrix.array,matrices,'every instance remains ready for reupload');
+ for(let i=0;i<tiles.length;i++)assert.equal(tiles[i].instanceMatrix,sourceAttributes[i],'collision and hover retain their attributes');
+ // A shadow pass needs all casters, including those behind the colour camera.
+ face(-10000);clock=25000;b.begin(true,camera,true);assert.equal(batch.count,4);b.end();
+ clock=40000;b.begin(true,camera,true);b.end();assert.equal(disposals,1,'shadow casters keep their GPU buffer');
+});
+
+test('fast-flight caching suspends eviction and starts a new grace period on foot',()=>{
+ const {group,tiles}=fixture();let clock=0;
+ const b=createPhoneCityBatches({now:()=>clock});b.prepare(tiles,true);
+ const batch=group.children.find(m=>m.name.startsWith('phone-city-batch'));
+ const camera=new THREE.PerspectiveCamera(55,1,1,10000);let disposed=0;
+ batch.addEventListener('dispose',()=>disposed++);
+ camera.position.set(500,20,0);camera.lookAt(1500,20,0);camera.updateMatrixWorld(true);
+ b.begin(true,camera,false,false);b.end();
+ camera.position.set(-500,20,0);camera.lookAt(-10000,20,0);camera.updateMatrixWorld(true);
+ clock=100000;b.begin(true,camera,false,false);b.end();assert.equal(disposed,0);
+ clock=200000;b.begin(true,camera,false,true);b.end();assert.equal(disposed,0);
+ clock=204999;b.begin(true,camera,false,true);b.end();assert.equal(disposed,0);
+ clock=205000;b.begin(true,camera,false,true);b.end();assert.equal(disposed,1);
+});

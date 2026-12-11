@@ -8,8 +8,11 @@
 // rejects all but the first.
 //
 // Metric (T/acceptance.md S-1 to S-3): a frame B with the shadow off and a frame A with it on, at noon and Master 1.1; the mask is
-// the pixels with sum(B) > 30 and sum(A) < 0.92 sum(B); r = sum(A) / sum(B); med the mask's median r; "dark" the mask pixels with
-// r < med - 0.12. Before (07391f3): dark 404 at the top-down pose P1 and 338 at the standard pose P2; now at most 10 at all three.
+// the pixels with sum(B) > 30 and sum(A) < 0.92 sum(B); r = sum(A) / sum(B). The median r still checks the legacy tone below.
+// Sprint perf-11Dec26f: P1 now crosses the bright pavement edge. AgX gives the same single alpha layer different ratios over
+// pavement and earth, so a global median misclassified the solid earth-side silhouette as speckles. Compare each pixel with
+// C, a single full-screen black alpha layer rendered through the same composer, instead: dark means r < sum(C)/sum(B) - 0.12.
+// The bound remains 10 and the depth-write-off positive control must still expose at least 500 doubled-overlap pixels.
 // UG_NEAR_BASE=http://localhost:5288 runs the same poses against the live build (S-2: dark >= 200 at P1 and P2, and >= 500 at P1 with
 // the depth write off, which shows that the poses do contain overlaps).
 import { test, expect } from '@playwright/test';
@@ -56,15 +59,35 @@ test.describe('the figure\'s shadow', () => {
       if (depthWriteOff) mat.depthWrite = false;
       const A = read();
       mat.depthWrite = was;
+      // Independent one-coverage reference: one quad, no overlapping figure
+      // triangles and no figure depth shader. This calibrates each underlying
+      // surface through the actual colour/bloom pipeline, rather than assuming
+      // all ground beneath the shadow has the same display-space attenuation.
+      u.player.setShadowEnabled(false);
+      const T = window.__ugTHREE;
+      const referenceMat = new T.MeshBasicMaterial({ color: 0, transparent: true, opacity: mat.opacity,
+        depthTest: false, depthWrite: false, fog: false, toneMapped: false });
+      referenceMat.onBeforeCompile = shader => {
+        shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', 'gl_Position = vec4(position.xy, 0.0, 1.0);');
+      };
+      const reference = new T.Mesh(new T.PlaneGeometry(2, 2), referenceMat);
+      reference.frustumCulled = false; reference.renderOrder = 1; u.scene.add(reference);
+      let C;
+      try { C = read(); }
+      finally { reference.removeFromParent(); reference.geometry.dispose(); referenceMat.dispose(); u.player.setShadowEnabled(true); }
       u.sim.paused = false;
       const rs = [];
+      let dark = 0;
       for (let i = 0; i < cv.width * cv.height; i++) {
         const la = A[i * 4] + A[i * 4 + 1] + A[i * 4 + 2], lb = B[i * 4] + B[i * 4 + 1] + B[i * 4 + 2];
-        if (lb > 30 && la < lb * 0.92) rs.push(la / lb);
+        if (lb > 30 && la < lb * 0.92) {
+          rs.push(la / lb);
+          const lc = C[i * 4] + C[i * 4 + 1] + C[i * 4 + 2];
+          if (la / lb < lc / lb - 0.12) dark++;
+        }
       }
       rs.sort((a, b) => a - b);
       const med = rs[Math.floor(rs.length / 2)] ?? 0;
-      let dark = 0; for (const v of rs) if (v < med - 0.12) dark++;
       return { n: rs.length, med, dark };
     }, {depthWriteOff});
   }
@@ -92,6 +115,7 @@ test.describe('the figure\'s shadow', () => {
     await h.ev(() => window.__ug.roads.setEnabled(false));
     for (const id of ['P1', 'P2', 'P3']) {
       const unchanged=await metric(POSES.find(p=>p.id===id));
+      console.log(`[speckle legacy ${id}] mask ${unchanged.n} px, median ${unchanged.med.toFixed(3)}, dark ${unchanged.dark}`);
       expect(Math.abs(unchanged.n - live[id].n) / live[id].n, `${id} mask size`).toBeLessThanOrEqual(0.02);
       expect(Math.abs(unchanged.med - live[id].med), `${id} median ratio`).toBeLessThanOrEqual(0.01);
     }

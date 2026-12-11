@@ -5080,7 +5080,9 @@ function tick(frameTime) {
   // ── /s21:L ──
   phoneCityBatches?.prepare(bakedMeshes, bakedBuilder?.isDone() && !intro.isRunning());
   phoneLandmarkBatches?.prepare(landmarkGroup,bakedBuilder?.isDone() && !intro.isRunning(),getBuildingHeightScale());
-  phoneCityBatches?.begin(!intro.isRunning(),camera,sunSystem.status.active);
+  // Walking/skating revisit a small neighbourhood slowly. Surrender cold GPU
+  // matrices there; fast flying keeps its cache to avoid repeated uploads.
+  phoneCityBatches?.begin(!intro.isRunning(),camera,sunSystem.status.active,modeSystem?.registry.activeId==='pedestrian');
   phoneLandmarkBatches?.begin(!intro.isRunning());
   try {
   lakeInteriorMask.render(() => undergroundCull.render(economies.on('underAbove') ? s02CullMode : false, () => (s21V2Mask ? s21V2Mask.render(() => composer.render(dt)) : composer.render(dt)))); // s21:V2 (the mask) s02:T: 'full' exactly when _aboveGroundView, else 'lines' or null
