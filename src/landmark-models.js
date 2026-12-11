@@ -1,3 +1,4 @@
+import { cacheStaticWorldTree } from './static-world-tree.js';
 import { millenniumDome, palaceDetails } from './landmark-detail-geometry.js';
 import { bootFetch } from './boot-fetch.js'; // s21:L
 // Landmark silhouettes over the retained OSM outlines. All authored dimensions
@@ -344,7 +345,8 @@ export function createLandmarkModels(data, { getSurfaceY, VE = 5, heightScale = 
     }
   });
   group.userData.sites=LANDMARKS.length;
-  group.userData.setHeightScale=(value)=>{for(const a of anchors)a.scale.y=VE*value;};
+  const staticWorld=cacheStaticWorldTree(group);
+  group.userData.setHeightScale=(value)=>{for(const a of anchors)a.scale.y=VE*value;staticWorld.invalidate();};
   group.userData.setHeightScale(heightScale);
   return group;
 }
