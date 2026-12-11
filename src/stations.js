@@ -1,3 +1,4 @@
+import { createLabelRectangleIndex } from './label-rectangle-index.js';
 import * as THREE from 'three';
 import { patchTrueProportionMaterial } from './true-proportion.js';
 import { RENDER_ORDER } from './render-layers.js';
@@ -36,7 +37,7 @@ const SURF_CUTOFF_CAP = 65000;
 const CELL_W = 56;
 const CELL_H = 28;
 let _frameToken = -1;
-let _accepted = [];
+const _accepted = createLabelRectangleIndex();
 let _measureContext;
 let _fontReady = false;
 let _watchingFonts = false;
@@ -106,7 +107,7 @@ function placeLabel(el,x,y,opacity,fontSize,distance,occ,camera) {
   if(el._fs!==fs) {el.style.fontSize=`${fs}px`;el._fs=fs;}
   const bounds=labelBounds(x,y,labelWidth(el,Number(fs)),Number(fs));
   const rank=labelRank(el._priority||0,distance,el._dispShown);
-  const collisions=_accepted.filter(item=>labelBoundsOverlap(bounds,item.bounds));
+  const collisions=_accepted.overlaps(bounds);
   for(const item of collisions) {
     if(rank.priority<item.rank.priority ||
       (rank.priority===item.rank.priority && rank.distance>=item.rank.distance*.9)) {
@@ -123,8 +124,8 @@ function placeLabel(el,x,y,opacity,fontSize,distance,occ,camera) {
     }
   }
   // ── /s14:B ──
-  for(const item of collisions) {hideLabel(item.el);_accepted.splice(_accepted.indexOf(item),1);}
-  _accepted.push({el,bounds,rank});
+  for(const item of collisions) {hideLabel(item.el);_accepted.remove(item);}
+  _accepted.add({el,bounds,rank});
   showLabel(el,x,y,opacity);
 }
 
@@ -139,7 +140,7 @@ function beginLabelFrameIfNeeded(camera, renderer, terrainSurfaceY, w, h) {
   const token = renderer?.info?.render?.frame ?? (_frameToken + 1);
   if (token === _frameToken) return;
   _frameToken = token;
-  _accepted.length = 0;
+  _accepted.clear();
   if (!_watchingFonts && document.fonts) {
     document.fonts.addEventListener('loading', () => { _fontReady = false; });
     _watchingFonts = true;
