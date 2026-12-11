@@ -8,8 +8,9 @@ import assert from 'node:assert/strict';
 import { installNodeEnv, ROOT } from './bake-node-env.mjs';
 import { isSuppressed } from './landmarks.mjs';
 import { createAirportSuppression } from '../src/airport-suppression.js';
+import {encodeBuildingArea,decodeBuildingArea,encodeBuildingAspect,decodeBuildingAspect} from '../src/building-record.js';
 import { readBuildingRecord } from '../src/building-record.js';
-import { cleanRing,hull,minRect,signedArea } from './buildings/geom.mjs';
+import { cleanRing,hull,minRect,signedArea,frameRect,rectPoly,pointInPoly,clipArea,ptSeg } from './buildings/geom.mjs';
 installNodeEnv();
 const read=f=>JSON.parse(fs.readFileSync(path.join(ROOT,f)));
 const dir=path.join(ROOT,'public/data/surface/baked');
@@ -25,6 +26,7 @@ const {loadM25Data,initM25Boundary,isInsideM25}=await import('../src/m25.js');
 initThamesMask(read('public/data/thames.json').points);const m25=await loadM25Data();initM25Boundary(m25.supportPoints||m25.points);
 const airport=createAirportSuppression(read('src/airport-data.json'));
 const placed=new Set(),files=read('public/data/surface/tiles/manifest.json').tiles.sort((a,b)=>a.file.localeCompare(b.file));
+let changedFits=0;
 let tile=0,checked=0,maxAreaError=0,maxAngleDegrees=0,maxCentreError=0,verticalDifferences=0,sourceCentreDifferences=0;
 for(const file of files){
  const records=[];
@@ -46,11 +48,33 @@ for(const file of files){
   if(bin.readUInt16LE(o+4)!==square.readUInt16LE(so+i*10+4)||bin.readInt16LE(o+8)!==square.readInt16LE(so+i*10+8))verticalDifferences++;
   const sx=square.readInt32LE(d)+square.readUInt16LE(so+i*10)*.1,sz=square.readInt32LE(d+4)+square.readUInt16LE(so+i*10+2)*.1;
   if(Math.abs(sx-b.cx)>.0500001||Math.abs(sz-b.cz)>.0500001)sourceCentreDifferences++;
+  const oldArea16=encodeBuildingArea(area),oldAspect16=Math.round(encodeBuildingAspect(mr.w/mr.h)/16)*16,oldAngle16=Math.min(127,Math.round(mr.theta/(Math.PI/2)*128))*512;
+  const changed=bin.readUInt16LE(o)!==Math.round((mr.cx-t.minX)*10)||bin.readUInt16LE(o+2)!==Math.round((mr.cz-t.minZ)*10)||bin.readUInt16LE(o+6)!==oldArea16||bin.readUInt16LE(o+10)!==oldAspect16||bin.readUInt16LE(o+12)!==oldAngle16;
+  if(meta.rectangleClearance&&changed){
+   // B1 fixes area/orientation, not the untrimmed rectangle's centre. A refit
+   // must remain on its source footprint and inside that footprint's frame.
+   const f=frameRect(ring,r.theta),c=Math.cos(r.theta),s=Math.sin(r.theta);
+   const boundary=Math.min(...ring.map((p,i)=>ptSeg(r.x,r.z,...p,...ring[(i+1)%ring.length])));
+   assert.ok(pointInPoly(ring,r.x,r.z)||boundary<1e-6,'refit centre outside source outline');
+   for(const [x,z]of rectPoly(r.x,r.z,r.width,r.depth,r.theta)){
+    const dx=x-f.cx,dz=z-f.cz;
+    assert.ok(Math.abs(dx*c+dz*s)<=f.w/2+.08&&Math.abs(-dx*s+dz*c)<=f.h/2+.08,'refit outside source frame');
+   }
+   // Reconstruct the ORIGINAL packed preview rectangle from raw source and
+   // its fixed codec, independently of either clearance-search function.
+   const oldArea=decodeBuildingArea(encodeBuildingArea(area)),oldAspect=decodeBuildingAspect(Math.round(encodeBuildingAspect(mr.w/mr.h)/16)*16);
+   const ox=t.minX+Math.round((mr.cx-t.minX)*10)*.1,oz=t.minZ+Math.round((mr.cz-t.minZ)*10)*.1;
+   const ot=Math.min(127,Math.round(mr.theta/(Math.PI/2)*128))/128*Math.PI/2;
+   const old=rectPoly(ox,oz,Math.sqrt(oldArea*oldAspect),Math.sqrt(oldArea/oldAspect),ot);
+   const oldInside=clipArea(ring,old)/oldArea,newInside=clipArea(ring,rectPoly(r.x,r.z,r.width,r.depth,r.theta))/(r.width*r.depth);
+   assert.ok(newInside>=oldInside-1e-7,'refit loses footprint coverage');
+   changedFits++;
+  }
   checked++;
  }
  tile++;
 }
-const result={checked,tiles:tile,maxAreaError,maxAngleDegrees,maxCentreError,verticalDifferences,sourceCentreDifferences};
+const result={changedFits,checked,tiles:tile,maxAreaError,maxAngleDegrees,maxCentreError,verticalDifferences,sourceCentreDifferences};
 console.log(JSON.stringify(result,null,2));
-assert.equal(checked,n);assert.ok(maxAreaError<=.01);assert.ok(maxAngleDegrees<=1);assert.ok(maxCentreError<=.0500001);assert.equal(verticalDifferences,0);assert.equal(sourceCentreDifferences,0);
+assert.equal(checked,n);assert.ok(maxAreaError<=.01);assert.ok(maxAngleDegrees<=1);if(!meta.rectangleClearance)assert.ok(maxCentreError<=.0500001);assert.equal(verticalDifferences,0);assert.equal(sourceCentreDifferences,0);
 console.log('PASS: every UGB2 record matches true area/orientation and UGB1 vertical fields');

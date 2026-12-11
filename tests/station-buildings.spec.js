@@ -573,7 +573,9 @@ test('hover (fix round 1): a station is named only where its building is drawn: 
       const rc = new T.Raycaster(); const out = { points: 0, seen: 0, seenOnStationPixel: 0, hiddenByOccluder: [], rawOnly: 0 };
       for (let gx = 0; gx < 48; gx++) for (let gy = 0; gy < 30; gy++) {
         const sx = 15 + gx * 29, sy = 15 + gy * 29; out.points++;
-        rc.setFromCamera(new T.Vector2(sx / 1440 * 2 - 1, -(sy / 900 * 2 - 1)), u.camera);
+        // The final pixel is lens-warped. Match the production pointer ray.
+        const ndc = u.lensSystem.distortNdc(sx / 1440 * 2 - 1, -(sy / 900 * 2 - 1));
+        rc.setFromCamera(new T.Vector2(ndc.x, ndc.y), u.camera);
         const o = rc.ray.origin, d = rc.ray.direction;
         const seen = mesh.pickRay(o.x, o.y, o.z, d.x, d.y, d.z), raw = mesh.pickRayRaw(o.x, o.y, o.z, d.x, d.y, d.z);
         const vis = mask[(A.H - 1 - sy) * A.W + sx] === 1;

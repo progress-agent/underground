@@ -147,12 +147,17 @@ export async function loadDlrTrack(root = ROOT) {
 
 /** The baked boxes within `reach` metres of any point (x, z, h, side, base: metres), plus the payload hash. */
 export async function loadBakedBoxes(points, reach = 700, root = ROOT) {
-  const file = path.join(root, 'public/data/surface/baked/buildings.bin');
-  const buf = await readFile(file);
-  const v = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  const activeMetadata=JSON.parse(await readFile(path.join(root,'public/data/surface/baked/meta.json'),'utf8'));
+  // Clearance refits must not re-select the established station layout. Use
+  // its original rectangle input for selection, then validate the fixed
+  // pavilions/exits independently against the actual refitted boxes.
+  const dir=path.join(root,'public/data/surface/baked',activeMetadata.rectangleClearance?'outline-preview':'');
+  const file=path.join(dir,'buildings.bin'),buf=await readFile(file);
+  const v=new DataView(buf.buffer,buf.byteOffset,buf.byteLength);
   const version=v.getUint16(4,true),recordBytes=version===2?14:10;
-  if (![0x31424755,0x32424755].includes(v.getUint32(0,true))) throw new Error('buildings.bin is not UGB1/UGB2');
-  const metadata=JSON.parse(await readFile(path.join(root,'public/data/surface/baked/meta.json'),'utf8'));
+  if(![0x31424755,0x32424755].includes(v.getUint32(0,true)))throw new Error('buildings.bin is not UGB1/UGB2');
+  const metadata=JSON.parse(await readFile(path.join(dir,'meta.json'),'utf8'));
+  if(activeMetadata.rectangleClearance&&metadata.payloadSha256!==activeMetadata.rectangleClearance.referenceSha256)throw Error('Station appearance reference differs from clearance reference');
   const square=version===2?await readFile(path.join(root,'public/data/surface/baked/buildings-square.bin')):null;
   const tiles = v.getUint16(6, true);
   const cell = 256, wanted = new Set();
@@ -170,9 +175,7 @@ export async function loadBakedBoxes(points, reach = 700, root = ROOT) {
       boxes.push({ ...r,side:Math.sqrt(r.width*r.depth),sourceX:square?square.readInt32LE(d)+square.readUInt16LE(square.readUInt32LE(d+8)+k*10)*.1:source?.[0]??x,sourceZ:square?square.readInt32LE(d+4)+square.readUInt16LE(square.readUInt32LE(d+8)+k*10+2)*.1:source?.[1]??z,hidden:false });
     }
   }
-  let meta = {};
-  try { meta = JSON.parse(await readFile(path.join(root, 'public/data/surface/baked/meta.json'), 'utf8')); } catch { /* optional */ }
-  return { boxes, payloadSha256: meta.payloadSha256 ?? sha256(buf), total: v.getUint32(8, true) };
+  return {boxes,payloadSha256:metadata.payloadSha256??sha256(buf),activePayloadSha256:activeMetadata.payloadSha256,total:v.getUint32(8,true)};
 }
 
 function stitch(ways) {
@@ -1118,7 +1121,7 @@ async function main() {
   initThamesMask(thames.points);
   const docks = JSON.parse(await readFile(path.join(ROOT, 'src/airport-docks-data.json'), 'utf8')).docks;
   const dlrTrack = await loadDlrTrack();
-  const { boxes, payloadSha256 } = await loadBakedBoxes([...sites.values()].map(s => s.p));
+  const { boxes, payloadSha256, activePayloadSha256 } = await loadBakedBoxes([...sites.values()].map(s => s.p));
   const { riseOf, groundOf } = await terrainRise();
   const priorHeights = await readFile(PRIOR_HEIGHTS, 'utf8').then(JSON.parse).catch(() => null);
   const suppressionBaseline=JSON.parse(await readFile(path.join(ROOT,'scripts/buildings/station-suppression.json'),'utf8'));
@@ -1126,6 +1129,7 @@ async function main() {
   const squareStations=JSON.parse(await readFile(path.join(ROOT,'public/data/surface/baked/station-buildings-square.json'),'utf8'));
   const appearanceBaseline=Object.fromEntries(squareStations.buildings.map(b=>[b.key,b]));
   const res = compileStationBuildings({ appearanceBaseline, pavilionBaseline, suppressionBaseline, sites, overpass, boxes, bakedSha: payloadSha256, overpassSha, dlrTrack, docks, inThames: isInThames, riseOf, groundOf, priorHeights });
+  if(activePayloadSha256!==payloadSha256)res.json.source.clearancePayloadSha256=activePayloadSha256;
   await writeFile(out, JSON.stringify(res.json) + '\n');
   if (reviewPath) await writeFile(reviewPath, reviewMarkdown(res.review, res.counts, res.json));
   console.log('sites', res.counts.sites, JSON.stringify(res.counts));

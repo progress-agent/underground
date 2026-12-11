@@ -4475,6 +4475,8 @@ function s02bOccluded(ox, oy, oz, dx, dy, dz, t, scale) {
       if (s02bOccRay.intersectObjects(landmarkGroup.userData.pickables, true).length) return S14B_MAP;
     }
   }
+  // A refitted box can expose a station wall behind an opaque road ribbon.
+  if (roads.occludes(ox, oy, oz, dx, dy, dz, t)) return S14B_MAP;
   // ── s14:B ── bridges, surface trains and aircraft in front of the building (each only when drawn)
   return s14bInFront(ox, oy, oz, dx, dy, dz, t - 0.75);
   // ── /s14:B ──

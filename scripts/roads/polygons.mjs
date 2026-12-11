@@ -1,3 +1,4 @@
+import {roadNormal} from './joins.mjs';
 // Shared offline geometry for roads, building clearance and the independent R1 measure.
 // Data © OpenStreetMap contributors, ODbL 1.0. Coordinates are canonical X/Z metres.
 export const signedArea = p => p.reduce((s,a,i)=>{const b=p[(i+1)%p.length];return s+a[0]*b[1]-b[0]*a[1];},0)/2;
@@ -26,7 +27,8 @@ export function cut(poly, clip) {
 export function carriagewayPolygons(r) {
   const rails=r.p.map((p,i)=>{
     const a=r.p[Math.max(0,i-1)],b=r.p[Math.min(r.p.length-1,i+1)],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1;
-    return [-1,1].map(side=>[p[0]-(b[1]-a[1])/L*side*r.width/2,p[1]+(b[0]-a[0])/L*side*r.width/2]);
+    const [nx,nz]=roadNormal(r,p,a,b);
+    return [-1,1].map(side=>[p[0]+nx*side*r.width/2,p[1]+nz*side*r.width/2]);
   });
   return rails.slice(1).flatMap((b,i)=>{const a=rails[i],p=[a[0],b[0],b[1],a[1]];
     if(area(p)<1e-7)return [];return [signedArea(p)<0?p.reverse():p];});
@@ -139,7 +141,8 @@ export function pavementPolygons(r,index) {
   if(r.tunnel||(!r.left&&!r.right))return [];
   const half=(r.width+r.left+r.right)/2,offset=(r.right-r.left)/2;
   const rails=r.p.map((p,i)=>{const a=r.p[Math.max(0,i-1)],b=r.p[Math.min(r.p.length-1,i+1)],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1;
-    return [-1,1].map(side=>[p[0]-(b[1]-a[1])/L*(side*half+offset),p[1]+(b[0]-a[0])/L*(side*half+offset),side*half]);
+    const [nx,nz]=roadNormal(r,p,a,b);
+    return [-1,1].map(side=>[p[0]+nx*(side*half+offset),p[1]+nz*(side*half+offset),side*half]);
   });
   const result=[];
   for(let i=1;i<rails.length;i++)for(const t of [[rails[i-1][0],rails[i][0],rails[i][1]],[rails[i-1][0],rails[i][1],rails[i-1][1]]])

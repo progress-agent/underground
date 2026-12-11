@@ -13,6 +13,7 @@ import { createAirportSuppression } from '../../src/airport-suppression.js';
 import * as G from './geom.mjs';
 import { createHash } from 'node:crypto';
 import { readBuildingRecord } from '../../src/building-record.js';
+import {joinRoadEnds} from '../roads/joins.mjs';
 import { buildingShape } from './shape.mjs';
 installNodeEnv();
 const args=Object.fromEntries(process.argv.slice(2).reduce((a,v,i,s)=>i%2?a:(a.push([v.replace(/^--/,''),s[i+1]]),a),[]));
@@ -20,7 +21,7 @@ if(!args['network-module']||!args['network-commit'])throw new Error('A committed
 const read=f=>JSON.parse(fs.readFileSync(path.join(ROOT,f)));
 const {readRoadNetwork}=await import(pathToFileURL(args['network-module']));
 const {carriagewayPolygons,split}=await import(pathToFileURL(args['polygon-module']));
-const net={roads:readRoadNetwork(args['network-file'])};
+const net={roads:readRoadNetwork(args['network-file'])};joinRoadEnds(net.roads);
 const roadPolys=[];
 function erode(p){let q=p;for(let i=0;i<p.length&&q.length;i++){const a=p[i],b=p[(i+1)%p.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]);q=split(q,v=>(b[0]-a[0])*(v[1]-a[1])-(b[1]-a[1])*(v[0]-a[0])-L)[0];}return q;}
 const segments=[];
@@ -56,14 +57,16 @@ function candidates(box){serial++;const out=[];
 }
 const aabb=polys=>{const b=[Infinity,Infinity,-Infinity,-Infinity];for(const p of polys)for(const [x,z]of p){b[0]=Math.min(b[0],x);b[1]=Math.min(b[1],z);b[2]=Math.max(b[2],x);b[3]=Math.max(b[3],z);}return b;};
 function intrusion(poly,cand){const out=[false,false,false],box=aabb([poly]);for(const i of cand){const f=roadPolys[i],b=f.box;if(out[f.g]||b[2]<box[0]||b[0]>box[2]||b[3]<box[1]||b[1]>box[3])continue;if(G.clipArea(poly,f.poly)>1e-7)out[f.g]=true;}return out;}
-const names=['square','oriented','roadAligned','outline','drawnOriented','roadFrameFit'];
-const init=()=>({buildings:0,counts:Object.fromEntries(names.map(n=>[n,{roads:0,service:0,rail:0,roadsOrRail:0,all:0}])),iou:{square:0,oriented:0,roadAligned:0,drawnOriented:0,roadFrameFit:0}});
+const names=['square','oriented','roadAligned','outline','drawnOriented','roadFrameFit','previewOriented','drawnSquare'];
+const init=()=>({buildings:0,counts:Object.fromEntries(names.map(n=>[n,{roads:0,service:0,rail:0,roadsOrRail:0,all:0}])),iou:{square:0,oriented:0,roadAligned:0,drawnOriented:0,roadFrameFit:0,previewOriented:0,drawnSquare:0}});
 const city=init(),cityBox=init(),placed=new Set(),airport=createAirportSuppression(read('src/airport-data.json'));
 const {initThamesMask,isInThames}=await import('../../src/thames-mask.js'),{loadM25Data,initM25Boundary,isInsideM25}=await import('../../src/m25.js');
 initThamesMask(read('public/data/thames.json').points);const m25=await loadM25Data();initM25Boundary(m25.supportPoints||m25.points);
 const stats={duplicates:0,largeFootprints:0,ringsOver255:0,outlineVertices:0,irregular:0,onRoadOrRail:0};
 const files=read('public/data/surface/tiles/manifest.json').tiles.sort((a,b)=>a.file.localeCompare(b.file));
 const baked=fs.readFileSync(path.join(ROOT,'public/data/surface/baked/buildings.bin')),bv=new DataView(baked.buffer,baked.byteOffset,baked.byteLength);
+const reference=fs.readFileSync(args['comparison-file']||path.join(ROOT,'public/data/surface/baked/buildings.bin')),rv=new DataView(reference.buffer,reference.byteOffset,reference.byteLength);
+const packedSquare=fs.readFileSync(args['square-file']||path.join(ROOT,'public/data/surface/baked/buildings-square.bin')),sv=new DataView(packedSquare.buffer,packedSquare.byteOffset,packedSquare.byteLength);
 let bakeTile=0;
 for(const [ti,file]of files.entries()){
  let bakeRecord=0;
@@ -83,7 +86,8 @@ for(const [ti,file]of files.entries()){
   // outline area as O1b, including O2b in clearance as well as IoU.
   const rr=G.frameRect(r.ring,phi),scale=Math.sqrt(A/rr.area),road=G.rectPoly(rr.cx,rr.cz,Math.max(rr.w,rr.h)*scale,Math.min(rr.w,rr.h)*scale,phi);
   const dd=12+bakeTile*16,dt={minX:baked.readInt32LE(dd),minZ:baked.readInt32LE(dd+4)},br=readBuildingRecord(bv,baked.readUInt32LE(dd+8)+14*bakeRecord++,dt,2),drawn=G.rectPoly(br.x,br.z,br.width,br.depth,br.theta),frameFit=G.rectPoly(rr.cx,rr.cz,rr.w*scale,rr.h*scale,phi);
-  const polys=[square,oriented,road,r.ring,drawn,frameFit],box=aabb(polys),cand=polygonCandidates(box),ins=polys.map(p=>intrusion(p,cand));
+  const rb=readBuildingRecord(rv,reference.readUInt32LE(dd+8)+14*(bakeRecord-1),{minX:reference.readInt32LE(dd),minZ:reference.readInt32LE(dd+4)},2),sb=readBuildingRecord(sv,packedSquare.readUInt32LE(dd+8)+10*(bakeRecord-1),{minX:packedSquare.readInt32LE(dd),minZ:packedSquare.readInt32LE(dd+4)},1),preview=G.rectPoly(rb.x,rb.z,rb.width,rb.depth,rb.theta),drawnSquare=G.rectPoly(sb.x,sb.z,sb.width,sb.depth,sb.theta);
+  const polys=[square,oriented,road,r.ring,drawn,frameFit,preview,drawnSquare],box=aabb(polys),cand=polygonCandidates(box),ins=polys.map(p=>intrusion(p,cand));
   if(box[2]-b.cx>80||b.cx-box[0]>80||box[3]-b.cz>80||b.cz-box[1]>80)stats.largeFootprints++;
   if(r.ring.length>255)stats.ringsOver255++;
   stats.outlineVertices+=r.ring.length;
@@ -92,7 +96,7 @@ for(const [ti,file]of files.entries()){
   const minArea=G.minRect(G.hull(r.ring)).area;
   if(A/minArea<.85&&outward>3)stats.irregular++;
   if((ins[1][0]||ins[1][2])&&!ins[3][0]&&!ins[3][2])stats.onRoadOrRail++;
-  const ious={square:G.iou(r.ring,A,square,s*s),oriented:G.iou(r.ring,A,oriented,A),roadAligned:G.iou(r.ring,A,road,A),drawnOriented:G.iou(r.ring,A,drawn,br.width*br.depth),roadFrameFit:G.iou(r.ring,A,frameFit,A)};
+  const ious={square:G.iou(r.ring,A,square,s*s),oriented:G.iou(r.ring,A,oriented,A),roadAligned:G.iou(r.ring,A,road,A),drawnOriented:G.iou(r.ring,A,drawn,br.width*br.depth),roadFrameFit:G.iou(r.ring,A,frameFit,A),previewOriented:G.iou(r.ring,A,preview,rb.width*rb.depth),drawnSquare:G.iou(r.ring,A,drawnSquare,sb.width*sb.depth)};
   const targets=[city];if(b.cx>=1400&&b.cx<=3400&&b.cz>=-2000&&b.cz<=0)targets.push(cityBox);
   for(const target of targets){target.buildings++;for(let i=0;i<names.length;i++){
    const o=target.counts[names[i]],v=ins[i];for(let g=0;g<3;g++)if(v[g])o[['roads','service','rail'][g]]++;
@@ -104,5 +108,5 @@ for(const [ti,file]of files.entries()){
 }
 for(const target of [city,cityBox]){for(const n of names){target.counts[n].percent=Object.fromEntries(Object.entries(target.counts[n]).map(([k,v])=>[k,v/target.buildings*100]));}for(const k in target.iou)target.iou[k]/=target.buildings;}
 const chosen=city.counts.roadAligned.roadsOrRail<city.counts.oriented.roadsOrRail&&city.iou.roadAligned>=city.iou.oriented-.01?'roadAligned':'oriented';
-const out={networkCommit:args['network-commit'],networkSha256:createHash('sha256').update(fs.readFileSync(args['network-file'])).digest('hex'),method:'Globally deduplicated bake population; full-footprint query; outward deviation only; uncapped arrays (no uint8 ring counts). Intrusion = positive-area intersection with the actual corrected carriageway quads eroded inward 1 m on every edge, or the finite drawn rail-bed rectangles eroded 1 m. Segment end caps are finite, not rounded capsules. Bridges/tunnels excluded. Service includes unclassified/other. Rail is the drawn non-tunnel Overground and tube-surface beds, 9 m half-width, as in the research. Road-aligned is fitted at nearest bearing, the long side put on that bearing, then area-preserving.',railKm,segments:segments.length,stats,chosen,city,cityBox};
+const out={comparisonFile:args['comparison-file']||null,squareFile:args['square-file']||null,networkCommit:args['network-commit'],networkSha256:createHash('sha256').update(fs.readFileSync(args['network-file'])).digest('hex'),method:'Globally deduplicated bake population; full-footprint query; outward deviation only; uncapped arrays (no uint8 ring counts). Intrusion = positive-area intersection with the actual corrected carriageway quads eroded inward 1 m on every edge, or the finite drawn rail-bed rectangles eroded 1 m. Segment end caps are finite, not rounded capsules. Bridges/tunnels excluded. Service includes unclassified/other. Rail is the drawn non-tunnel Overground and tube-surface beds, 9 m half-width, as in the research. Road-aligned is fitted at nearest bearing, the long side put on that bearing, then area-preserving.',railKm,segments:segments.length,stats,chosen,city,cityBox};
 fs.writeFileSync(path.resolve(ROOT,args.out||'docs/building-orientation-gate0.json'),JSON.stringify(out,null,2)+'\n');console.log(JSON.stringify(out,null,2));

@@ -1,6 +1,7 @@
 // bootFetch hands out the requests index.html started at parse (sprint 21Oct26w, lane L, approach D).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import {runInNewContext} from 'node:vm';
 import { readFileSync } from 'node:fs';
 
 async function load() {
@@ -81,18 +82,16 @@ test('index.html starts exactly the downloads the loaders take, with the loaders
   assert.equal(started.length, Object.keys(owners).length);
 });
 
-test('wave 2 reserves what the loaders take after the heightmap and never starts it twice', () => {
-  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  const reserved = [...html.matchAll(/reserve\('([^']+)'/g)].map(m => m[1]).sort();
-  assert.deepEqual(reserved, [
-    '/data/station-buildings.json',
-    '/data/surface/baked/buildings.z.bin',
-    '/data/surface/baked/ground.bin',
-    '/data/surface/baked/landmark-footprints.json',
-    '/data/surface/baked/meta.json',
-    '/data/surface/tiles/manifest.json',
-  ]);
-  // The live-path skips are present, and a reserved request settles through the same promise the loader holds.
-  assert.ok(/buildings=live/.test(html) && /ground=live/.test(html));
-  assert.ok(/settle\(q\)/.test(html));
+test('wave 2 reserves the selected payload after the heightmap and never starts it twice', async () => {
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+ for(const query of ['', '?outlines=0','?outlines=a','?outlines=b','?outlines=a&bshape=square']){
+  const calls=[],timers=[],context={window:{},location:{search:query},localStorage:{getItem:()=>null},URLSearchParams,Promise,
+   fetch:(url,init)=>{calls.push([url,init]);return Promise.resolve({clone:()=>({arrayBuffer:async()=>new ArrayBuffer(0)})});},setTimeout:fn=>timers.push(fn)};
+  runInNewContext(script,context);assert.equal(calls.length,7,'only the first wave starts immediately');
+  await new Promise(resolve=>setImmediate(resolve));timers.forEach(fn=>fn());
+  const prefix=['?outlines=a','?outlines=b'].includes(query)?'/data/surface/baked/outline-preview/':'/data/surface/baked/';
+  const expected=['/data/station-buildings.json',prefix+'buildings.z.bin','/data/surface/baked/ground.bin','/data/surface/baked/landmark-footprints.json',prefix+'meta.json','/data/surface/tiles/manifest.json'].sort();
+  assert.deepEqual(calls.slice(7).map(c=>c[0]).sort(),expected);assert.equal(calls.length,13,'the fallback timer cannot fetch a second copy');
+  for(const url of expected)assert.ok(context.window.__ugBoot.has(url),'the loader can take '+url);
+ }
 });

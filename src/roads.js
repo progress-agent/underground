@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import {roadRasterWeight,roadLook} from './road-style.js';
 import {nightUniforms} from './night.js';
+import {roadMeshOccludes} from './road-occlusion.js';
 
 // Canonical VE5 clearance, matching prepare.mjs LIFT. It follows landscape Master.
 export const ROAD_CLEARANCE_CANON = 0.30;
@@ -140,6 +141,7 @@ export function decodeRoadBlock(buffer,material,bridgeMaterial,record=null) {
   } else { g.computeBoundingBox(); }
   g.boundingSphere=new THREE.Sphere();g.boundingBox.getBoundingSphere(g.boundingSphere);
   const mesh=new THREE.Mesh(g,bridge?bridgeMaterial:material);
+  mesh.userData.roadFarPacket=!!(record?.tileLOD && record.lod==='far');
   mesh.userData.roadNearGeometry=g;
   if(farCount){
     const far=new THREE.BufferGeometry();far.attributes={...g.attributes};
@@ -156,6 +158,7 @@ export function decodeRoadBlock(buffer,material,bridgeMaterial,record=null) {
 export function createRoads({scene,phone=false,isOpen=()=>true,getRatio=()=>1,getBridges=()=>null,compile=null,onError=console.warn,groundCue=null,look:initialLook=null,getCamera=null}={}) {
   const group=new THREE.Group();group.name='roads';group.matrixAutoUpdate=false;
   const look={value:roadLook(initialLook)},ratio={value:getRatio()},nearCells={value:new Float32Array(16)},nearCount={value:0};
+  const pickRay=new THREE.Ray(), pickState={ratio:1,far:false,nearCells:nearCells.value,nearCount:0};
   const material=createRoadMaterial({ratio,look,nearCells,nearCount}),bridgeMaterial=createRoadMaterial({ratio,look,nearCells,nearCount}),farMaterial=createRoadMaterial({ratio,look,nearCells,nearCount,far:{value:1}}),farBridgeMaterial=createRoadMaterial({ratio,look,nearCells,nearCount,far:{value:1}});
   roadRasterWeight.value=1; // preserve the opening until the first ribbon is actually visible
   for(const m of [bridgeMaterial,farBridgeMaterial]){m.defines={ROAD_BRIDGE:1};m.customProgramCacheKey=()=> 'road-surface-v9-packed-bridge';}
@@ -268,6 +271,13 @@ export function createRoads({scene,phone=false,isOpen=()=>true,getRatio=()=>1,ge
     stats.maxAttachMs=Math.max(stats.maxAttachMs,performance.now()-t);
   }
   return {group,material,bridgeMaterial,stats,
+    occludes(ox,oy,oz,dx,dy,dz,maxDistance){
+      if(!enabled || !group.visible || !widthReady)return false;
+      pickRay.origin.set(ox,oy,oz);pickRay.direction.set(dx,dy,dz);
+      pickState.ratio=ratio.value;pickState.nearCount=nearCount.value;
+      for(const mesh of group.children){if(!mesh.visible)continue;pickState.far=mesh.userData.roadFarPacket;if(roadMeshOccludes(mesh,pickRay,maxDistance,pickState))return true;}
+      return false;
+    },
     setLook(value){look.value=roadLook(value);},get look(){return look.value;},
     groundCue:{setStrength(v){cueStrength=groundCueStrength(v);},get strength(){return cueStrength;},get weight(){return cue.value;}},
     setEnabled(v){enabled=!!v;if(!enabled)roadRasterWeight.value=1;group.visible=enabled&&widthReady;if(!enabled){generation++;loadController?.abort();widthJob=null;widthPending=null;widthReady=false;getBridges()?.userData.clearRoadWidths?.();started=false;records=[];downloadQueue=[];downloadNext=0;lastFar=null;wanted.clear();nearWanted.clear();nearCount.value=0;for(const c of inflight.values())c.abort();inflight.clear();ready.length=0;for(const[f,m]of resident)remove(f,m);lastX=Infinity;}},
