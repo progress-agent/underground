@@ -33,6 +33,11 @@ import * as THREE from 'three';
 import { reservoirBuildingBase, fitReservoirBuildingFootprints, reservoirBaseMaterial } from './reservoir-buildings.js';
 import { injectBuildingWindows } from './night.js';
 import { applyRise } from './opening-rise.js'; // s21:V2
+import { isTouchDevice } from './touch-ui.js';
+import { patchBoxNormals } from './box-render-economy.js';
+const desktopBoxNormals = !isTouchDevice();
+const buildingProgramKey = 'building-height-scale-rise' + (desktopBoxNormals ? '|box-normals' : '');
+const nightBuildingProgramKey = 'building-height-scale-rise-night-v1' + (desktopBoxNormals ? '|box-normals' : '');
 
 // -- Shared material (single instance across all tiles) -----------------------
 
@@ -58,15 +63,16 @@ buildingMat.onBeforeCompile = (shader) => {
       '#include <begin_vertex>\n\ttransformed.y *= uHeightScale;',
     );
   applyRise(shader); // s21:V2
+  if (desktopBoxNormals) patchBoxNormals(shader);
 };
 // Distinct cache key so this material never shares a compiled program with an
 // un-injected MeshStandardMaterial.
-buildingMat.customProgramCacheKey = () => 'building-height-scale-rise'; // s21:V2 (was 'building-height-scale')
+buildingMat.customProgramCacheKey = () => buildingProgramKey;
 
 export const nightBuildingMat = buildingMat.clone();
 nightBuildingMat.name = 'night-buildings';
 nightBuildingMat.onBeforeCompile = shader => { buildingMat.onBeforeCompile(shader); injectBuildingWindows(shader); };
-nightBuildingMat.customProgramCacheKey = () => 'building-height-scale-rise-night-v1';
+nightBuildingMat.customProgramCacheKey = () => nightBuildingProgramKey;
 let nightBuildings = false;
 export function setNightBuildings(on, scene) {
   on = !!on;

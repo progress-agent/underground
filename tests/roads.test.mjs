@@ -118,11 +118,15 @@ test('road programs prepare in separate tasks before attachment, including a can
     assert.equal(roads.group.children.length,0);
     resolvers.shift()();await until(()=>calls.length===2);
     assert.equal(calls[1].material,roads.bridgeMaterial);
-    assert.equal(roads.group.children.length,0,'both programs finish before the first road appears');
+    resolvers.shift()();await until(()=>calls.length===3);
+    assert.match(calls[2].material.customProgramCacheKey(),/plain-unmasked-cue-off/);
+    resolvers.shift()();await until(()=>calls.length===4);
+    assert.equal(roads.group.children.length,0,'all programs finish before the first road appears');
     roads.setEnabled(false);roads.setEnabled(true);resolvers.shift()();await flush();
     assert.equal(roads.group.children.length,0,'an old preparation cannot attach into a new generation');
-    frame();await flush();frame();await flush();frame();await until(()=>calls.length===3);
-    resolvers.shift()();await until(()=>calls.length===4);resolvers.shift()();await flush();frame();
+    frame();await flush();frame();await flush();frame();await until(()=>calls.length===5);
+    for(const next of [6,7,8]){resolvers.shift()();await until(()=>calls.length===next);}
+    resolvers.shift()();await flush();frame();
     assert.equal(roads.group.children.length,1);assert.equal(roads.stats.bytes,34);
     assert.equal(roads.stats.state,'ready');
     assert.equal(roads.stats.errors.length,0);

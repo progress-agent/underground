@@ -1,0 +1,9 @@
+import {test,expect} from '@playwright/test';
+test('desktop far Plain roads use the precompiled path and Painted restores the full material',async({page})=>{
+ test.setTimeout(240000);const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('/?fast=1&touch=0');await page.waitForFunction(()=>window.__ug?.roads.stats.state==='ready'&&__ug.lateLayers.settled(),null,{timeout:180000});
+ await page.evaluate(()=>{const u=__ug;u.setRenderQualityMode('manual');u.renderQuality.set({scale:1,samples:4});u.controls.enableDamping=false;u.camera.position.set(0,20000,18000);u.controls.target.set(0,0,0);u.controls.update();});await page.waitForTimeout(300);await page.waitForFunction(()=>__ug.roads.stats.state==='ready',null,{timeout:180000});
+ const read=()=>page.evaluate(()=>({fast:__ug.roads.group.children.filter(m=>m.material.name==='road-surface-plain-fast').length,programs:__ug.composer.renderer.info.programs.length,look:__ug.roads.look}));
+ const before=await read();expect(before.fast).toBeGreaterThan(0);await page.evaluate(()=>__ug.roads.setLook(3));await page.waitForTimeout(200);const painted=await read();expect(painted.fast).toBe(0);expect(painted.programs).toBe(before.programs);await page.evaluate(()=>__ug.roads.setLook(2));await page.waitForTimeout(200);expect((await read()).fast).toBeGreaterThan(0);expect((await read()).programs).toBe(before.programs);
+ const boxes=await page.evaluate(()=>__ug.scene.getObjectByName('surfaceGeometry').children.filter(m=>m.name.startsWith('baked-buildings-')).map(m=>({min:m.geometry.attributes.position.array.reduce((a,v,i)=>i%3===1?Math.min(a,v):a,Infinity),range:m.geometry.drawRange.count})));expect(boxes.length).toBeGreaterThan(100);expect(boxes.every(b=>b.min===0&&b.range>=36)).toBe(true);expect(errors).toEqual([]);
+});
