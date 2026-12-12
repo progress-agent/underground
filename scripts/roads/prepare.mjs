@@ -13,7 +13,9 @@ import {carriagewayIndex,trimRibbon,roadTriangleTiles,split,cut,area,bounds} fro
 import {mergeRoadParts,localiseRoadParts} from './pack.mjs';
 import {rebucketFarRoads} from './rebucket.mjs';
 import {packRoadCoordinate,unpackRoadCoordinate} from './coordinate.mjs';
-import {roadOverpassConstraints,overpassDatum} from './overpasses.mjs';
+import {joinRoadEnds,roadNormal} from './joins.mjs';
+import {railCrossingSegments} from './rail-crossings.mjs';
+import {roadOverpassConstraints,overpassDatum,roadSegmentStops} from './overpasses.mjs';
 import {surfaceIndex,overlap,conformRoadTriangle,supportFace,raiseRoadDeck} from './support.mjs';
 import {BNG_REF_E,BNG_REF_N} from '../../src/coordinates.js';
 import * as THREE from 'three';
@@ -62,8 +64,14 @@ if(process.argv.includes('--repair-existing')){
 const legacy=process.argv.includes('--legacy');
 const audit=process.argv.includes('--audit')?{pavementArea:0,overlapArea:0,triangles:0,lods:{},farTopologySubstitutions:0}:null;
 const network=buildNetwork(ROOT,getMapEdgeRing(),{legacy});
+if(!legacy)console.log('Continuous street end joins:',joinRoadEnds(network.roads));
 const junctionIndex=carriagewayIndex(network.roads);
-const overpasses=roadOverpassConstraints(network.roads,g);
+const railSegments=legacy?[]:railCrossingSegments(['overground','tube-surface'].map(n=>JSON.parse(fs.readFileSync(path.join(ROOT,'public/data/'+n+'.json')))),terrain.getStructuralSurfaceY,JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(ROOT,'scripts/roads/rail-layers.json.gz')))).ways);
+const overpasses=roadOverpassConstraints(network.roads,g,railSegments);
+const railCrossings=[...overpasses].filter(([,cs])=>cs.some(c=>c.lowerRail)).map(([r,cs])=>({roadId:r.id,layer:r.layer,constraints:cs.filter(c=>c.lowerRail)}));
+fs.writeFileSync(path.join(out,'rail-crossings.json'),JSON.stringify({roads:railCrossings.length,crossings:railCrossings},null,2));
+console.log('Roads with rail clearance constraints:',railCrossings.length);
+const railRoads=new Set(railCrossings.map(r=>r.roadId)),railMovedRoads=new Set();
 const bridgeData=JSON.parse(fs.readFileSync(path.join(ROOT,'public/data/bridges.json'))).bridges;
 const bridgeRoadWidths={};
 for(const b of bridgeData.filter(b=>b.kind.includes('road'))) {
@@ -241,7 +249,8 @@ function append(c,pts,r,d){
   const rails=[];
   for(let i=0;i<pts.length;i++) {
     const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)||1;
-    rails.push([-1,1].map(side=>[pts[i][0]-dz/len*(side*half+offset),pts[i][1]+dx/len*(side*half+offset),pts[i][2]]));
+    const [nx,nz]=legacy?[-dz/len,dx/len]:roadNormal(r,pts[i],a,b);
+    rails.push([-1,1].map(side=>[pts[i][0]+nx*(side*half+offset),pts[i][1]+nz*(side*half+offset),pts[i][2]]));
   }
   const dense=[rails[0]],bounds=terrain.getTerrainBounds();
   const gridX=bounds.widthM/(bounds.columns-1),gridZ=bounds.heightM/(bounds.rows-1);
@@ -253,7 +262,7 @@ function append(c,pts,r,d){
       const n=Math.ceil(Math.max(...a.map((p,s)=>Math.hypot(b[s][0]-p[0],b[s][1]-p[1])))/2);
       for(let j=1;j<n;j++)cuts.push(j/n);
     }
-    if(!r.bridge&&!d)for(let side=0;side<2;side++){
+    if(!r.bridge&&!railRoads.has(r.id)&&!d)for(let side=0;side<2;side++){
       const p=a[side],q=b[side];
       const u=[(p[0]-bounds.minX)/gridX,(p[1]-bounds.minZ)/gridZ];
       const v=[(q[0]-bounds.minX)/gridX,(q[1]-bounds.minZ)/gridZ];
@@ -279,13 +288,15 @@ function append(c,pts,r,d){
       const qx=Math.round((x-c.x)*8),qz=Math.round((z-c.z)*8);x=c.x+qx/8;z=c.z+qz/8;
       let y=g(x,z),rise=0;
       if(d){const h=bridgeHeight(d,x,z);if(h){y=h[1];rise=h[1]-h[0];}}
-      else if(r.bridge){
+      else if(r.bridge||railRoads.has(r.id)){
         // An unsurveyed non-Thames deck spans the measured terrain landings. Do not
         // add road-clearance metres above its landings: that makes short canal bridges
         // into implausibly steep humps. The inferred clearance is the end-to-end chord
         // above the local terrain depression, never a fabricated absolute elevation.
         const t=point[2],a=g(r.p[0][0],r.p[0][1]),b=g(r.p.at(-1)[0],r.p.at(-1)[1]);
-        const datum=overpassDatum(t,a,b,overpasses.get(r));rise=Math.max(0,datum-y);y+=rise;
+        const datum=overpassDatum(t,a,b,overpasses.get(r));
+        if(railRoads.has(r.id)&&datum>overpassDatum(t,a,b,(overpasses.get(r)||[]).filter(c=>c.lowerWay))+.05)railMovedRoads.add(r.id);
+        rise=Math.max(0,datum-y);y+=rise;
       }
       y+=LIFT;
       const qy=Math.round((y/5+100)*100);
@@ -327,7 +338,7 @@ function append(c,pts,r,d){
   if(legacy?c.tier==='desktop':c.lod==='far'){
     const simplify=rail=>{
       const xs=pts.map(p=>p[0]),zs=pts.map(p=>p[1]),runBox=[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)];
-      if(r.bridge||d||rail.length<3||supportRegions.some(r=>overlap(r,runBox)))return rail;
+      if(r.bridge||railRoads.has(r.id)||d||rail.length<3||supportRegions.some(r=>overlap(r,runBox)))return rail;
       const tolerance=Math.min(2,r.width/4);
       const at=k=>{const j=rail[k].index;return[c.pos[j*3]/(8*tolerance),c.pos[j*3+2]/(8*tolerance),c.pos[j*3+1]/(legacy?100:3)];};
       // Aerial-only rendering tolerance: up to 2m (at most a quarter carriageway width)
@@ -360,8 +371,8 @@ for(const r of network.roads){
   const L=cumulative.at(-1);if(L<.05)continue;
   const samples=[];
   for(let i=1;i<p.length;i++){
-    const a=p[i-1],b=p[i],len=cumulative[i]-cumulative[i-1],n=Math.max(1,Math.ceil(len/(r.bridge||d?6:Infinity)));
-    for(let j=0;j<n;j++)samples.push([a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n,(cumulative[i-1]+len*j/n)/L]);
+    const a=p[i-1],b=p[i],len=cumulative[i]-cumulative[i-1],step=r.bridge||railRoads.has(r.id)||d?6:Infinity;
+    for(const u of roadSegmentStops(cumulative[i-1],len,L,step,legacy?[]:overpasses.get(r)))samples.push([a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,(cumulative[i-1]+len*u)/L]);
   }
   samples.push([...p.at(-1),1]);
   // Butt caps meet at the mapped junction. --legacy is solely the R1 baseline instrument.
@@ -432,4 +443,5 @@ const keep=new Set(['manifest.json','network.bin.gz','bridge-decks.bin.gz',...re
 for(const file of fs.readdirSync(out))if((file.endsWith('.bin.gz')||file==='manifest.json')&&!keep.has(file))fs.unlinkSync(path.join(out,file));
 fs.writeFileSync(path.join(out,'manifest.json'),JSON.stringify(meta));
 if(audit){for(const v of Object.values(audit.lods))v.percent=100*v.overlapArea/v.pavementArea;audit.percent=100*audit.overlapArea/audit.pavementArea;fs.writeFileSync(path.join(out,'junction-audit.json'),JSON.stringify(audit,null,2));}
-console.log(JSON.stringify({...network.stats,files:records.length,desktopGPUBytes:totalGPU,compressedGeometryBytes:compressedBytes}));
+fs.writeFileSync(path.join(out,'rail-crossings.json'),JSON.stringify({roads:railCrossings.length,actualMovedRoads:[...railMovedRoads].sort((a,b)=>a-b),crossings:railCrossings},null,2));
+console.log(JSON.stringify({...network.stats,railMovedRoads:railMovedRoads.size,files:records.length,desktopGPUBytes:totalGPU,compressedGeometryBytes:compressedBytes}));

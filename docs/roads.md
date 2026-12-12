@@ -181,3 +181,40 @@ is incident amber light in `reflectedLight.indirectDiffuse`; `totalEmissiveRadia
 ## Sprint 21Nov26s, fix round 1
 
 Untagged one-way halves keep only the outer pavement. Opposing mapped carriageways determine the outer side geometrically; an unpaired way uses the UK kerbside, left in its direction of travel, as an informed estimate. Explicit widths and lane counts retain their existing rules. Distant integer road triangles are consolidated globally into 8 km cells on both desktop and phone, with spatial splitting to retain 16-bit indices. Their world coordinates and attributes are preserved. Precise reservoir overlays keep their original coordinate frames, and nearby geometry is unchanged. The runtime orders pending downloads when the selection changes and does no asset-list scan on settled frames.
+
+## Performance/correctness round, 11 December 2026
+
+Continuous, compatible OSM ways share a miter cross-section at their common
+endpoint. The carriageway index and the drawn ribbon use that same section,
+so clipping cannot put a pavement back inside a neighbouring carriageway.
+Matching keeps the existing widths, physical pavement sides, class, bridge
+state and layer. Mutual continuation votes prevent a side street taking the
+through street's join; miters are bounded to twice the half-width.
+
+A bridge over a railway now takes its lower datum from the rendered rail
+profile, including the DLR's existing measured profile, rather than from the
+bare terrain. Its clearance is an **informed estimate**: 5.1 m above the rail
+stripe plus the existing 0.7 m deck allowance. The headroom basis is the
+[UK Parliament answer of 28 June 2017, citing NR/L2/TRK/2049](https://questions-statements.parliament.uk/written-questions/detail/2017-06-22/HL118).
+This model estimate is not a surveyed height or a statement of current design
+requirements. The inferred deck targets a level span over the rail bed, retains a metre for
+each transition to the original terrain landings, and follows the existing
+true-proportion morph. Rail intersections and span ends are explicit bake samples:
+a six-metre sampling interval must not skip a short span's clearance peak.
+Thames bridges retain their authored deck geometry.
+
+OSM layers are ordering, not heights. Roads tagged as tunnels are never lifted.
+Explicit higher rail layers take precedence over the visual earthworks class;
+otherwise open rail is ground-layer and a viaduct is layer one. Equal positive
+layers remain ambiguous and are not a reason to lift a road. A bridge tag breaks
+only equal-zero ordering. An explicit higher road layer also orders the road
+above rail when its bridge tag is absent; this fixes five further mapped ways. `rail-layers.json.gz` retains the positive rail layers
+from the project's cached OSM answers. Its 14 m parallel-track matching tolerance
+is an informed allowance for collapsed twin-track centrelines inside the existing
+18 m drawn rail bed, not a surveyed track separation.
+
+Rebuild roads with `node scripts/roads/prepare.mjs --out <local-output> --audit`.
+The optional audit records constraints and the road IDs actually raised by them.
+Regenerate the small rail-layer input with
+`node scripts/roads/prepare-rail-layers.mjs <historical-rail-project>/_raw`.
+No network query is needed; neither command writes the shared surface store.

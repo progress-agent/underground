@@ -59,6 +59,14 @@ export const BAKED_URL = '/data/surface/baked/buildings.bin';
 // ordinary octet-stream like ground.bin, so Pages sends 8.8 MB instead of 12.8 MB. The uncompressed
 // payload stays in dist as the fallback, and every check below runs on the decompressed buffer.
 export const BAKED_Z_URL = '/data/surface/baked/buildings.z.bin';
+const OUTLINE_PREVIEW_URL='/data/surface/baked/outline-preview/buildings.bin';
+// Keep the unreviewed outline sets on their original rectangle inputs.
+export function bakedAssetUrl(url=BAKED_URL,search=globalThis.location?.search||''){
+  if(url!==BAKED_URL)return url;
+  const q=new URLSearchParams(search);
+  if(q.get('bshape')==='square')return '/data/surface/baked/buildings-square.bin';
+  return ['a','b'].includes(q.get('outlines'))?OUTLINE_PREVIEW_URL:url;
+}
 
 // ─── Load ───────────────────────────────────────────────────────────────────
 
@@ -75,7 +83,7 @@ export const BAKED_Z_URL = '/data/surface/baked/buildings.z.bin';
  */
 export async function fetchBakedBuildings(url = BAKED_URL, { airportFingerprint = null } = {}) {
   const square = globalThis.location?.search && new URLSearchParams(globalThis.location.search).get('bshape') === 'square';
-  if(square && url === BAKED_URL) url = '/data/surface/baked/buildings-square.bin';
+  url=bakedAssetUrl(url);
   const metadataUrl = new URL(square ? 'meta-square.json' : 'meta.json', new URL(url, globalThis.location?.href || 'http://localhost')).href;
   // s21:L: the payload, its metadata and (a value or a promise) the airport fingerprint arrive in
   // any order; every check runs after all of them are here, with the same rules and messages.
@@ -112,9 +120,9 @@ export async function fetchBakedBuildings(url = BAKED_URL, { airportFingerprint 
  * payload, whose own failures are the ones reported.
  */
 async function fetchPayloadBuffer(url) {
-  if (url === BAKED_URL && typeof DecompressionStream === 'function') {
+  if ((url === BAKED_URL || url === OUTLINE_PREVIEW_URL) && typeof DecompressionStream === 'function') {
     try {
-      const zr = await bootFetch(BAKED_Z_URL, { priority: 'low' });
+      const zr = await bootFetch(url===BAKED_URL?BAKED_Z_URL:OUTLINE_PREVIEW_URL.replace('.bin','.z.bin'), { priority: 'low' });
       if (zr.ok && !(zr.headers.get('content-type') || '').includes('text/html')) {
         return await new Response(zr.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
       }

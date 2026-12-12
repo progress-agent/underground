@@ -67,9 +67,12 @@
         reserve('/data/surface/tiles/manifest.json');
         if (!groundLive) reserve('/data/surface/baked/ground.bin');
         if (!buildingsLive) {
-          reserve('/data/surface/baked/meta.json');
+          var bakedQuery = new URLSearchParams(query);
+          var outlinePreview = ['a', 'b'].indexOf(bakedQuery.get('outlines')) >= 0 && bakedQuery.get('bshape') !== 'square';
+          var bakedPrefix = '/data/surface/baked/' + (outlinePreview ? 'outline-preview/' : '');
+          reserve(bakedPrefix + 'meta.json');
           reserve('/data/surface/baked/landmark-footprints.json');
-          reserve('/data/surface/baked/buildings.z.bin', { priority: 'low' });
+          reserve(bakedPrefix + 'buildings.z.bin', { priority: 'low' });
         }
         reserve('/data/station-buildings.json');
         var wave2 = false;
