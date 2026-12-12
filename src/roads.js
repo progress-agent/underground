@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import {roadRasterWeight,roadLook} from './road-style.js';
 import {nightUniforms} from './night.js';
 import {roadMeshOccludes} from './road-occlusion.js';
+import {specializePlainRoad} from './road-fast-material.js';
 
 // Canonical VE5 clearance, matching prepare.mjs LIFT. It follows landscape Master.
 export const ROAD_CLEARANCE_CANON = 0.30;
@@ -159,17 +160,33 @@ export function createRoads({scene,phone=false,isOpen=()=>true,getRatio=()=>1,ge
   const group=new THREE.Group();group.name='roads';group.matrixAutoUpdate=false;
   const look={value:roadLook(initialLook)},ratio={value:getRatio()},nearCells={value:new Float32Array(16)},nearCount={value:0};
   const pickRay=new THREE.Ray(), pickState={ratio:1,far:false,nearCells:nearCells.value,nearCount:0};
-  const material=createRoadMaterial({ratio,look,nearCells,nearCount}),bridgeMaterial=createRoadMaterial({ratio,look,nearCells,nearCount}),farMaterial=createRoadMaterial({ratio,look,nearCells,nearCount,far:{value:1}}),farBridgeMaterial=createRoadMaterial({ratio,look,nearCells,nearCount,far:{value:1}});
+  const material=createRoadMaterial({ratio,look,nearCells,nearCount}),bridgeMaterial=createRoadMaterial({ratio,look,nearCells,nearCount});
+  // Preserve the original near-before-far material sort, including where a
+  // detail tile overhangs a neighbouring cell that still draws its far LOD.
+  const fastMaterial=phone?null:createRoadMaterial({ratio,look,nearCells,nearCount}),fastBridgeMaterial=phone?null:createRoadMaterial({ratio,look,nearCells,nearCount});
+  const farMaterial=createRoadMaterial({ratio,look,nearCells,nearCount,far:{value:1}}),farBridgeMaterial=createRoadMaterial({ratio,look,nearCells,nearCount,far:{value:1}});
   roadRasterWeight.value=1; // preserve the opening until the first ribbon is actually visible
-  for(const m of [bridgeMaterial,farBridgeMaterial]){m.defines={ROAD_BRIDGE:1};m.customProgramCacheKey=()=> 'road-surface-v9-packed-bridge';}
+  for(const m of [bridgeMaterial,farBridgeMaterial,fastBridgeMaterial].filter(Boolean)){m.defines={ROAD_BRIDGE:1};m.customProgramCacheKey=()=> 'road-surface-v9-packed-bridge';}
   const cue={value:0},cueOrigin={value:new THREE.Vector2()};let cueStrength=groundCueStrength(groundCue);
-  for(const m of [material,bridgeMaterial,farMaterial,farBridgeMaterial])installGroundCue(m,cue,cueOrigin);
+  for(const m of [material,bridgeMaterial,farMaterial,farBridgeMaterial,fastMaterial,fastBridgeMaterial].filter(Boolean))installGroundCue(m,cue,cueOrigin);
+  for(const m of [fastMaterial,fastBridgeMaterial].filter(Boolean))specializePlainRoad(m);
   const stats={state:'waiting',loaded:0,pending:0,bytes:0,vertices:0,maxAttachMs:0,maxCompileMs:0,maxWidthMs:0,errors:[],disposed:0,manifest:null};
   let enabled=true,started=false,dead=false,records=[],lastX=Infinity,lastZ=Infinity,lastHeight=Infinity;
   const viewFrustum=new THREE.Frustum(),viewMatrix=new THREE.Matrix4(),viewBox=new THREE.Box3();
   const lastView=new Float64Array(16);lastView.fill(Infinity);
   const rotationEntries=[0,1,2,4,5,6,8,9,10];
   const resident=new Map(),inflight=new Map(),ready=[],wanted=new Set(),nearWanted=new Map();
+  const fullMaterials=new WeakMap();let materialsDirty=true,lastSimple=null,lastMasked=null;
+  function syncMaterials(){
+    if(phone)return;
+    const simple=look.value===2&&cue.value===0,masked=nearCount.value>0;
+    if(!materialsDirty&&simple===lastSimple&&masked===lastMasked)return;
+    for(const mesh of resident.values()){
+      const full=fullMaterials.get(mesh),needsMask=masked&&(full===farMaterial||full===farBridgeMaterial);
+      mesh.material=simple&&!needsMask?(full===bridgeMaterial||full===farBridgeMaterial?fastBridgeMaterial:fastMaterial):full;
+    }
+    materialsDirty=false;lastSimple=simple;lastMasked=masked;
+  }
   let downloadQueue=[],downloadNext=0,lastFar=null;
   let nearDirty=true,attachPromise=null,compiled=false,widthReady=false,widthJob=null,widthPending=null,loadController=null,generation=0;
   const report=e=>{stats.errors.push(String(e));onError('Roads unavailable:',e);};
@@ -246,12 +263,13 @@ export function createRoads({scene,phone=false,isOpen=()=>true,getRatio=()=>1,ge
     const {rec,buffer}=ready.shift();if(!wanted.has(rec.file))return;
     const t=performance.now();
     const mesh=decodeRoadBlock(buffer,material,bridgeMaterial,rec);mesh.name='roads:'+rec.file;mesh.userData.roadBytes=rec.bytes;mesh.userData.roadPair=rec.pair;if(rec.tileLOD){if(rec.lod==='far')mesh.material=mesh.material===bridgeMaterial?farBridgeMaterial:farMaterial;else{mesh.userData.roadCell=Math.floor(rec.x/2000)*128+Math.floor(rec.z/2000);mesh.visible=false;}}
+    fullMaterials.set(mesh,mesh.material);materialsDirty=true;
     // Both variants are precompiled offscreen after landing, before the first visible road.
-    const attach=()=>{if(dead||!enabled||!wanted.has(rec.file)){mesh.geometry.dispose();return;}if(rec.pair)for(const [file,previous]of resident)if(previous.userData.roadPair===rec.pair)remove(file,previous);mesh.geometry=lastFar?(mesh.userData.roadFarGeometry??mesh.userData.roadNearGeometry):mesh.userData.roadNearGeometry;group.add(mesh);resident.set(rec.file,mesh);nearDirty=true;stats.bytes+=rec.bytes;stats.vertices+=rec.vertices;stats.loaded=resident.size;};
+    const attach=()=>{if(dead||!enabled||!wanted.has(rec.file)){mesh.geometry.dispose();return;}if(rec.pair)for(const [file,previous]of resident)if(previous.userData.roadPair===rec.pair)remove(file,previous);mesh.geometry=lastFar?(mesh.userData.roadFarGeometry??mesh.userData.roadNearGeometry):mesh.userData.roadNearGeometry;group.add(mesh);resident.set(rec.file,mesh);materialsDirty=true;nearDirty=true;stats.bytes+=rec.bytes;stats.vertices+=rec.vertices;stats.loaded=resident.size;};
     if(!group.parent)scene.add(group);
     if(!compiled && compile) {
       const proxies=new THREE.Group();
-      for(const m of [material,bridgeMaterial]){const p=new THREE.Mesh(mesh.geometry,m);p.receiveShadow=true;proxies.add(p);}
+      for(const m of [material,bridgeMaterial,fastMaterial,fastBridgeMaterial].filter(Boolean)){const p=new THREE.Mesh(mesh.geometry,m);p.receiveShadow=true;proxies.add(p);}
       // compileAsync still synchronously creates/links programs. Preparing both
       // variants inside this attachment used more than 8 ms on the weak setup.
       // Give each variant its own task; retain direct timings for those tasks as
@@ -278,7 +296,7 @@ export function createRoads({scene,phone=false,isOpen=()=>true,getRatio=()=>1,ge
       for(const mesh of group.children){if(!mesh.visible)continue;pickState.far=mesh.userData.roadFarPacket;if(roadMeshOccludes(mesh,pickRay,maxDistance,pickState))return true;}
       return false;
     },
-    setLook(value){look.value=roadLook(value);},get look(){return look.value;},
+    setLook(value){look.value=roadLook(value);syncMaterials();},get look(){return look.value;},
     groundCue:{setStrength(v){cueStrength=groundCueStrength(v);},get strength(){return cueStrength;},get weight(){return cue.value;}},
     setEnabled(v){enabled=!!v;if(!enabled)roadRasterWeight.value=1;group.visible=enabled&&widthReady;if(!enabled){generation++;loadController?.abort();widthJob=null;widthPending=null;widthReady=false;getBridges()?.userData.clearRoadWidths?.();started=false;records=[];downloadQueue=[];downloadNext=0;lastFar=null;wanted.clear();nearWanted.clear();nearCount.value=0;for(const c of inflight.values())c.abort();inflight.clear();ready.length=0;for(const[f,m]of resident)remove(f,m);lastX=Infinity;}},
     get enabled(){return enabled;},
@@ -305,6 +323,7 @@ export function createRoads({scene,phone=false,isOpen=()=>true,getRatio=()=>1,ge
         select(x,z,physicalHeight);lastX=x;lastZ=z;lastHeight=physicalHeight;
       }
       attachNext();fetchMore();if(nearDirty)syncNearTiles();
+      syncMaterials();
       roadRasterWeight.value=viewAllowed&&isOpen()&&group.children.some(m=>m.visible)?0:1;
       // Same vertex attributes, fewer triangles only beyond human-scale views.
       // Keep the full index resident and restore it before returning to the street.
@@ -316,6 +335,6 @@ export function createRoads({scene,phone=false,isOpen=()=>true,getRatio=()=>1,ge
       if(!inflight.size&&!ready.length&&!attachPromise&&resident.size===wanted.size)stats.state=stats.errors.length?'failed':'ready';
     },
     coverage:()=>({wanted:[...wanted],resident:[...resident.keys()]}),
-    dispose(){dead=true;generation++;loadController?.abort();widthPending=null;widthJob=null;getBridges()?.userData.clearRoadWidths?.();for(const c of inflight.values())c.abort();inflight.clear();ready.length=0;for(const[f,m]of resident)remove(f,m);material.dispose();bridgeMaterial.dispose();farMaterial.dispose();farBridgeMaterial.dispose();group.removeFromParent();},
+    dispose(){dead=true;generation++;loadController?.abort();widthPending=null;widthJob=null;getBridges()?.userData.clearRoadWidths?.();for(const c of inflight.values())c.abort();inflight.clear();ready.length=0;for(const[f,m]of resident)remove(f,m);for(const m of [material,bridgeMaterial,farMaterial,farBridgeMaterial,fastMaterial,fastBridgeMaterial].filter(Boolean))m.dispose();group.removeFromParent();},
   };
 }

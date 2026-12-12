@@ -46,6 +46,8 @@ import { reservoirBuildingBase, fitReservoirBuildingFootprints } from './reservo
 
 import * as THREE from 'three';
 import { bootFetch } from './boot-fetch.js'; // s21:L
+import { isTouchDevice } from './touch-ui.js';
+import { installBoxFaceCull } from './box-render-economy.js';
 
 const MAGIC = 0x31424755;   // 'UGB1' little-endian
 const REC_BYTES = 14;
@@ -287,6 +289,7 @@ export function buildBakedTile(payload, tileIndex, VE, material, suppressBuildin
   mesh.matrixAutoUpdate = false;
   mesh.updateMatrix();
   fitReservoirBuildingFootprints(mesh);
+  if (!isTouchDevice()) installBoxFaceCull(mesh);
   return mesh;
 }
 
