@@ -5,14 +5,15 @@
 // summary is checked, inside the union of those tiles' scene boxes. The data-level checks (no overlap with OSM,
 // counts, payload verification) are in tests/microsoft-footprints.test.mjs.
 //
-// Each added record must be an instance at its own centre with its own size:
-// live at the true-area rectangle centre, baked within the payload's half-decimetre
-// per-coordinate quantisation. Rectangle orientation is within one degree, area
-// within 1% (sprint 21Nov26s B1); dimension slack covers UGB2 aspect quantisation. The only records allowed to be absent are those whose dedup
-// hash (5 m grid + rounded height, shared by the loader and the bake) repeats
-// an earlier record's; both paths drop those by design.
+// Every added source record must remain an instance with its source area,
+// orientation and height. Clearance refits retain their record identity through
+// the preserved preview payload; independent byte decoding checks the bounded
+// active fit before matching the actual instance. Other bakes and the live path
+// keep the source rectangle centres and sizes. Only the original dedup repeats
+// may be absent. Position/shape tolerances and the zero-missing bound stay fixed.
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { clearanceExpectations } from './microsoft-clearance-expectations.js';
 
 const summary = JSON.parse(await readFile(new URL('../scripts/microsoft-footprints.json', import.meta.url), 'utf8'));
 const TARGETS = Object.keys(summary.tiles);
@@ -51,7 +52,7 @@ const expected = (targets) => (async () => {
     if (!res.ok || !(res.headers.get('content-type') || '').includes('json')) continue;
     for (const b of (await res.json()).buildings || []) {
       count.set(hash(b), (count.get(hash(b)) || 0) + 1);
-      if (b.source === 'microsoft' && targets.includes(f)) added.push({ ...fit(b), sourceX:b.cx,sourceZ:b.cz, height:b.height,h:hash(b) });
+      if (b.source === 'microsoft' && targets.includes(f)) added.push({ ...fit(b), footprint:b.footprint, sourceX:b.cx,sourceZ:b.cz, height:b.height,h:hash(b) });
     }
   }
   return added.map((b) => ({ ...b, mayDrop: count.get(b.h) > 1 }));
@@ -128,10 +129,17 @@ test('baked path: every added footprint is in the payload and drawn', async ({ p
   expect(added.length, 'served tiles carry the merged Microsoft records').toBe(TARGETS.reduce((a, f) => a + summary.tiles[f].added, 0));
   const box = await page.evaluate(targetBox, TARGETS);
   expect(box.tiles).toBe(TARGETS.length);
-  const r = check(added, await page.evaluate(instances, ['baked-buildings-', box]), await page.evaluate(() => window.__ug.VERTICAL_EXAGGERATION));
-  console.log('baked:', JSON.stringify({ ...r, buildingsTotal: stats.buildingsTotal }));
+  const resolution = await page.evaluate(clearanceExpectations, { added, box });
+  const actual = await page.evaluate(instances, ['baked-buildings-', box]);
+  const VE = await page.evaluate(() => window.__ug.VERTICAL_EXAGGERATION);
+  const r = check(resolution.added, actual, VE);
+  console.log('baked:', JSON.stringify({ ...r, buildingsTotal: stats.buildingsTotal, refitted: resolution.refitted }));
   expect(r.missing, JSON.stringify(r.examples)).toBe(0);
   expect(r.present).toBeGreaterThan(added.length - 6);
+  // Positive failure control: losing an actual non-duplicate must still fail.
+  const removed = resolution.added.find(b => !b.mayDrop);
+  const without = actual.map(([key, rows]) => [key, rows.filter(([x,z]) => Math.abs(x-removed.cx)>TOL || Math.abs(z-removed.cz)>TOL)]);
+  expect(check(resolution.added, without, VE).missing).toBeGreaterThan(0);
 });
 
 test('the Data credits show the Microsoft Building Footprints line with its licence', async ({ page }) => {

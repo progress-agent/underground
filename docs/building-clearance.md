@@ -56,3 +56,11 @@ coordinate correction as the production pointer, with its 95% bound unchanged.
 Building/road data: © OpenStreetMap contributors, ODbL 1.0; existing Microsoft
 footprint attribution is unchanged. Matching tolerances are mathematical fitting
 bounds, not new claims of surveyed building or carriageway dimensions.
+
+Existing station exit points, including fallback exits, and their clear 10 m
+forward fans remain protected during a refit. The fan uses the exit audit's
+11 rays at five-degree intervals from minus 25 to plus 25 degrees. Its full
+bounds enter the spatial query, so a rectangle need not touch the exit point
+to be rejected. This preserves the pinned station layouts. A source box that
+already blocks an exit does not prevent unrelated road-clearance improvements,
+and station-suppressed boxes retain their existing treatment.

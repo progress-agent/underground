@@ -1,0 +1,167 @@
+{
+  "provenance": "Four original C refits independently observed to violate the full station-exit browser audit. Coordinates are from the existing OSM-derived bake and pinned station layout.",
+  "cases": [
+    {
+      "site": "canonbury",
+      "offset": 10790718,
+      "station": {
+        "key": "p-canonbury",
+        "exit": {
+          "x": 2383.17,
+          "z": -4644.09,
+          "yaw": -3.1416
+        },
+        "flags": [],
+        "pavilion": {
+          "cx": 2380.17,
+          "cz": -4656.59,
+          "w": 16,
+          "d": 12,
+          "yaw": 0
+        }
+      },
+      "old": {
+        "x": 2394.7,
+        "z": -4618.1,
+        "h": 10,
+        "baseM": 28.900000000000002,
+        "width": 21.815768983496636,
+        "depth": 41.78170389911713,
+        "theta": 0.23316507975861744
+      },
+      "refit": {
+        "x": 2394.2,
+        "z": -4616.8,
+        "width": 23.029711339656018,
+        "depth": 39.5793063385229,
+        "theta": 0.23316507975861744,
+        "area16": 1823,
+        "aspect16": 31168,
+        "angle16": 9728,
+        "area": 911.5,
+        "intersection": 848.9902425119653,
+        "originalI": 831.8066950961947
+      },
+      "sourceHidden": false
+    },
+    {
+      "site": "farringdon",
+      "offset": 9692796,
+      "station": {
+        "key": "w577276951",
+        "exit": {
+          "x": 1566.07,
+          "z": -1450.27,
+          "yaw": -2.6577
+        },
+        "flags": []
+      },
+      "old": {
+        "x": 1585.2,
+        "z": -1421.8,
+        "h": 10,
+        "baseM": 13.3,
+        "width": 44.609420969919114,
+        "depth": 39.599258667607025,
+        "theta": 1.0676506283684062
+      },
+      "refit": {
+        "x": 1579.2,
+        "z": -1417.9,
+        "width": 52.47838862827382,
+        "depth": 33.661475631671,
+        "theta": 1.0799224746714913,
+        "area16": 3533,
+        "aspect16": 34080,
+        "angle16": 45056,
+        "area": 1766.5,
+        "intersection": 1666.7391833628062,
+        "originalI": 1296.1947106053121
+      },
+      "sourceHidden": false
+    },
+    {
+      "site": "high-street-kensington",
+      "offset": 6521320,
+      "station": {
+        "key": "w151790044",
+        "exit": {
+          "x": -4454.02,
+          "z": 850.2,
+          "yaw": 0.1823
+        },
+        "flags": [
+          "exit-fallback",
+          "exit-street",
+          "no-walkable-front"
+        ]
+      },
+      "old": {
+        "x": -4422.5,
+        "z": 826.8000000000002,
+        "h": 22.400000000000002,
+        "baseM": 29.1,
+        "width": 82.81938420851557,
+        "depth": 74.31835021259596,
+        "theta": 0.9817477042468103
+      },
+      "refit": {
+        "x": -4425.8,
+        "z": 824.1,
+        "width": 80.17172276333304,
+        "depth": 76.77270473742423,
+        "theta": 0.9817477042468103,
+        "area16": 12310,
+        "aspect16": 32896,
+        "angle16": 40960,
+        "area": 6155,
+        "intersection": 5981.959237730131,
+        "originalI": 5749.400735006202
+      },
+      "sourceHidden": false
+    },
+    {
+      "site": "northwood",
+      "offset": 851782,
+      "station": {
+        "key": "p-northwood",
+        "exit": {
+          "x": -20765.12,
+          "z": -11073.28,
+          "yaw": -1.5708
+        },
+        "flags": [],
+        "pavilion": {
+          "cx": -20777.62,
+          "cz": -11077.28,
+          "w": 16,
+          "d": 12,
+          "yaw": 1.5708
+        }
+      },
+      "old": {
+        "x": -20743.5,
+        "z": -11034.8,
+        "h": 10,
+        "baseM": 75.8,
+        "width": 71.48648347969836,
+        "depth": 29.572023928136854,
+        "theta": 1.2640001692177683
+      },
+      "refit": {
+        "x": -20747.6,
+        "z": -11032.1,
+        "width": 80.53106907816114,
+        "depth": 26.250738059222986,
+        "theta": 1.2640001692177683,
+        "area16": 4228,
+        "aspect16": 36080,
+        "angle16": 52736,
+        "area": 2114,
+        "intersection": 1814.9103279411793,
+        "originalI": 1646.4852034300566
+      },
+      "sourceHidden": false
+    }
+  ]
+}

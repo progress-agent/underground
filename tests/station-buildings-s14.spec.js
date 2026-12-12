@@ -1000,11 +1000,16 @@ test('B14-6.3 an aircraft in front of a station building: hover names the aircra
           u.controls.target.set(cx, by, cz); u.controls.update();
           fl.userData.setElapsed(t);
           await new Promise(r => setTimeout(r, 350));
+          // Production aircraft hover is enabled only above the structural surface.
+          // A landing-roll camera can sit under rising terrain; its render-difference
+          // mask is not a valid hover case even when it contains thirty pixels.
+          const groundY = u.getStructuralSurfaceY({ x: u.camera.position.x, z: u.camera.position.z });
+          if (!Number.isFinite(groundY) || u.camera.position.y <= groundY) continue;
           const live = fl.userData.flights.find(q => q.id === f.id) ?? f;
           const r = find({ hide: () => { fl.visible = false; }, show: () => { fl.visible = true; } });
           if (!r.px) continue;
           const v = new window.__ugTHREE.Vector3(live.x, live.y + live.length * 0.1 * VE, live.z).project(u.camera);
-          return { t, title: b.title, label: fl.userData.formatLabel(live), px: { x: Math.round((v.x + 1) / 2 * innerWidth), y: Math.round((1 - v.y) / 2 * innerHeight) }, mask: r.n };
+          return { t, title: b.title, label: fl.userData.formatLabel(live), px: { x: Math.round((v.x + 1) / 2 * innerWidth), y: Math.round((1 - v.y) / 2 * innerHeight) }, mask: r.n, cameraGroundClearanceM: (u.camera.position.y - groundY) / VE };
         }
       }
     }
@@ -1012,6 +1017,7 @@ test('B14-6.3 an aircraft in front of a station building: hover names the aircra
   }, OCCLUDER_PIXEL);
   console.log('aircraft case', JSON.stringify(found));
   expect(found.none, found.why).toBeFalsy();
+  expect(found.cameraGroundClearanceM, 'aircraft hover camera is above the structural surface').toBeGreaterThan(0);
   const tip = await hoverAt(page, found.px);
   console.log('aircraft hover', JSON.stringify(tip));
   const first = found.label.replace(/<[^>]*>/g, '\n').split('\n').map(x => x.trim()).filter(Boolean)[0];

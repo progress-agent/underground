@@ -48,3 +48,12 @@ test('clearance fits preserve existing station pavilions and the usable exit of 
  assert.equal(accept({...old,x:0,z:20}),false,'cannot block the retained exit');
  assert.equal(query([-50,-50,50,50],old,true)({...old,x:0,z:20}),true,'suppressed boxes do not block a real exit');
 });
+
+const exitRefits=JSON.parse(fs.readFileSync(new URL('./fixtures/station-refit-clearance.json',import.meta.url)));
+for(const f of exitRefits.cases)test(`clearance refits retain the preview exit clearance at ${f.site}`,async()=>{
+ const {stationClearanceIndex}=await import('../scripts/buildings/station-clearance.mjs');
+ const envelope=[Math.min(f.old.x-f.old.width,f.refit.x-f.refit.width),Math.min(f.old.z-f.old.depth,f.refit.z-f.refit.depth),Math.max(f.old.x+f.old.width,f.refit.x+f.refit.width),Math.max(f.old.z+f.old.depth,f.refit.z+f.refit.depth)];
+ const accept=stationClearanceIndex({buildings:[f.station]})(envelope,f.old,f.sourceHidden);
+ assert.equal(accept(f.old),true,'the existing drawn rectangle remains allowed');
+ assert.equal(accept(f.refit),false,'the independently failing browser refit must be rejected');
+});

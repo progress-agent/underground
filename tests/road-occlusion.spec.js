@@ -11,6 +11,10 @@ test('a road hides the exposed Bank wall from the production pointer, and Roads 
   expect(await pick()).toBeNull();
   await page.mouse.move(653,711);await page.waitForTimeout(300);
   expect(await page.locator('#hoverTip').textContent()).not.toContain('Bank');
+  // Exercise the merged Plain fast-material path at the same production ray.
+  await page.evaluate(()=>__ug.roads.groundCue.setStrength(0));
+  await page.waitForFunction(()=>__ug.roads.group.children.some(m=>m.visible&&m.material.name==='road-surface-plain-fast'));
+  expect(await pick()).toBeNull();
   await page.evaluate(()=>__ug.roads.setEnabled(false));await page.waitForTimeout(300);
   expect(await pick()).toBe('p-bank');
 });
