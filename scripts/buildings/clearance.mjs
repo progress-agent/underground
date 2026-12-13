@@ -37,11 +37,10 @@ export function refitClearance(r,drawn,obstacles,recordBounds=null,accept=()=>tr
           const x=Math.round(((u+fu*du)*c-(v+fv*dv)*sn)*10)/10,z=Math.round(((u+fu*du)*sn+(v+fv*dv)*c)*10)/10;
           if(recordBounds&&(x<recordBounds[0]||z<recordBounds[1]||x>recordBounds[2]||z>recordBounds[3]))continue;
           if(!G.pointInPoly(r.ring,x,z))continue;
-          if(!accept({x,z,width:w,depth:h,theta:th}))continue;
           const p=G.rectPoly(x,z,w,h,th);if(obstacles.some(f=>convexOverlap(p,f)))continue;
           const intersection=G.clipArea(r.ring,p);if(intersection/A<originalI/(drawn.width*drawn.depth)-1e-7)continue;
           const score=intersection/r.area-.001*Math.hypot(x-r.cx,z-r.cz)-.0001*Math.abs(k)-.0001*Math.abs(angle-angle0);
-          if(score>quality){quality=score;best={x,z,width:w,depth:h,theta:th,area16,aspect16,angle16:angle*512,area:A,intersection,originalI};}
+          if(score>quality&&accept({x,z,width:w,depth:h,theta:th})){quality=score;best={x,z,width:w,depth:h,theta:th,area16,aspect16,angle16:angle*512,area:A,intersection,originalI};}
         }
       }
     }
@@ -70,9 +69,8 @@ export function refitExact(r,drawn,obstacles,recordBounds=null,accept=()=>true){
     const pts=[...piece,...closest,...piece.map((a,i)=>[(a[0]+piece[(i+1)%piece.length][0])/2,(a[1]+piece[(i+1)%piece.length][1])/2]),[piece.reduce((t,p)=>t+p[0]/piece.length,0),piece.reduce((t,p)=>t+p[1]/piece.length,0)]];
      for(const[a,b]of pts){const x=Math.round((a*c-b*s)*10)/10,z=Math.round((a*s+b*c)*10)/10;if(recordBounds&&(x<recordBounds[0]||z<recordBounds[1]||x>recordBounds[2]||z>recordBounds[3]))continue;
           if(!G.pointInPoly(r.ring,x,z))continue;
-      if(!accept({x,z,width:w,depth:h,theta:th}))continue;
           const p=G.rectPoly(x,z,w,h,th);if(obstacles.some(f=>convexOverlap(p,f)))continue;const I=G.clipArea(r.ring,p);if(I/A<originalI/(drawn.width*drawn.depth)-1e-7)continue;
-      const q=I/r.area-.001*Math.hypot(x-r.cx,z-r.cz)-.0001*Math.abs(k);if(q>score){score=q;best={x,z,width:w,depth:h,theta:th,area16,aspect16,angle16:angle*512,area:A,intersection:I,originalI};}
+      const q=I/r.area-.001*Math.hypot(x-r.cx,z-r.cz)-.0001*Math.abs(k);if(q>score&&accept({x,z,width:w,depth:h,theta:th})){score=q;best={x,z,width:w,depth:h,theta:th,area16,aspect16,angle16:angle*512,area:A,intersection:I,originalI};}
      }
     }
    }

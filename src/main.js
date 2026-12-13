@@ -2403,6 +2403,7 @@ async function activateBakedBuildings() {
       VE: VERTICAL_EXAGGERATION,
       material: getBuildingMaterial(),
       releasePayload: true, // s26:B: matrices own the geometry after upload; release the decode buffer
+      preparePickingBounds: !intro.isBypassed(),
       suppressBuilding: withStationHides(withOffMapSuppression(!airportInitError && !bakedPayload.airportSuppression ? isAirportBuilding : null), 'baked'), // sprint:B s02:B s21:L
       ...(openingHooks.buildOrder || {}), // s21:L (hook 1 for lane V): { order } or { origin }; null keeps index order
       onMesh: (mesh) => {
@@ -3502,7 +3503,9 @@ const openingGate = createOpeningGate({
   whileWaiting: () => {
     // Behind the bar the frame is not being watched: spend more of it
     // building the baked city (the tick spends its usual 6ms slice as well).
-    if (bakedBuilder && !bakedBuilder.isDone()) bakedBuilder.pump(s21V2PumpMs); // s21:V2 (was 24)
+    // The watched descent has one building slice, below. Pumping here too
+    // doubled its budget just as the last (larger UGB2) tiles arrived.
+    if (bakedBuilder && !bakedBuilder.isDone() && !intro.isPlaying()) bakedBuilder.pump(s21V2PumpMs);
     // Live tiles load around the camera; also load around the landing, so
     // the descent does not stream tiles in (load 12km, unload 18km, and the
     // two poses are about 2.2km apart). Alternate 500ms loader windows.

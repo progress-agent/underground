@@ -1,6 +1,7 @@
 import { decodeBuildingArea,decodeBuildingAspect } from './building-record.js';
 import { isBuildingMaterial, getBuildingMaterial } from './surface-geometry.js';
 import { getReservoirFootDelta } from './terrain.js';
+import { prepareBoxMeshBounds } from './station-buildings.js';
 import { reservoirBuildingBase, fitReservoirBuildingFootprints } from './reservoir-buildings.js';
 // baked-buildings.js — loads the offline-compiled building payload (UGB2, with UGB1 comparison compatibility)
 //
@@ -355,7 +356,7 @@ export function resolveTileOrder(payload, { order = null, origin = null } = {}, 
  * @param {{x:number,z:number}} [opts.origin]  s21:L: build nearest-first from this point (used when no `order`)
  * @returns {{pump: Function, isDone: Function, stats: Function, completeRadius: Function}}
  */
-export function createBakedBuildingBuilder(payload, { VE, material, onMesh, suppressBuilding = null, order = null, origin = null, releasePayload = false }) {
+export function createBakedBuildingBuilder(payload, { VE, material, onMesh, suppressBuilding = null, order = null, origin = null, releasePayload = false, preparePickingBounds = false }) {
   let next = 0;
   let placed = 0;
   let meshes = 0;
@@ -380,6 +381,10 @@ export function createBakedBuildingBuilder(payload, { VE, material, onMesh, supp
         const index = tileAt(next);
         const mesh = buildBakedTile(payload, index, VE, material, suppressBuilding);
         if (mesh) {
+          // Picking/label bounds are another full matrix walk. Charge it to
+          // this tile's build slice, rather than a second upload slice or
+          // the first surface-label frame during the watched descent.
+          if (preparePickingBounds) prepareBoxMeshBounds(mesh);
           placed += mesh.count;
           meshes++;
           onMesh(mesh);

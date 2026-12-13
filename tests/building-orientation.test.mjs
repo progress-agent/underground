@@ -135,3 +135,15 @@ test('Drone safety guard flies through broad-bound air before bouncing at the ro
   assert.equal(hit, true, 'reaches and bounces at the real wall');
   mode.deactivate(ctx);
 });
+
+test('incremental tiles prepare picking bounds inside the build slice before publishing a mesh',async()=>{
+ const {prepareBoxMeshBounds}=await import('../src/station-buildings.js');let seen=0;
+ const builder=createBakedBuildingBuilder(payload(),{VE:5,material:new THREE.MeshBasicMaterial(),preparePickingBounds:true,onMesh:mesh=>{
+  const array=mesh.instanceMatrix.array;
+  Object.defineProperty(mesh.instanceMatrix,'array',{configurable:true,get(){throw Error('published tile tried a second matrix walk');}});
+  const bounds=prepareBoxMeshBounds(mesh);assert.equal(bounds.n,1);assert.equal(bounds.version,mesh.instanceMatrix.version);
+  assert.ok(bounds.x0<bounds.x1);assert.ok(bounds.z0<bounds.z1);seen++;
+  Object.defineProperty(mesh.instanceMatrix,'array',{configurable:true,writable:true,value:array});
+ }});
+ assert.equal(builder.pump(Infinity),true);assert.equal(seen,1);
+});

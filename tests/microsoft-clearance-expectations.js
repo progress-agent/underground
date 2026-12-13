@@ -3,7 +3,8 @@
 export async function clearanceExpectations({ added, box }) {
   const base='/data/surface/baked/',meta=await(await fetch(base+'meta.json')).json();
   if(!meta.rectangleClearance)return{added,refitted:0};
-  if(meta.rectangleClearance.version!==1)throw Error('Unsupported clearance reference');
+  // Ground-conditioned v2 keeps v1's UGB2 identity and bounded-record format.
+  if(![1,2].includes(meta.rectangleClearance.version))throw Error('Unsupported clearance reference');
   const buffers=await Promise.all(['outline-preview/buildings.bin','buildings.bin'].map(async name=>{
     const r=await fetch(base+name);if(!r.ok)throw Error('Missing identity payload '+name);return r.arrayBuffer();
   }));

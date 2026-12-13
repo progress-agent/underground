@@ -22,6 +22,8 @@ import {refitClearance,refitExact,convexOverlap} from './clearance.mjs';
 import {preserveOutlinePreview} from './preserve-outline-preview.mjs';
 import {stationClearanceIndex} from './station-clearance.mjs';
 import {clearanceIndex} from './clearance-network.mjs';
+import {groundContext} from './ground-context.mjs';
+import {groundCondition} from './ground-clearance.mjs';
 import proj4 from 'proj4';
 import {BNG_REF_E,BNG_REF_N} from '../../src/coordinates.js';
 installNodeEnv();
@@ -37,6 +39,7 @@ if(meta.payloadSha256!==sha(input)||meta.rectangleClearance)throw Error('Referen
 const v=new DataView(bin.buffer,bin.byteOffset,bin.byteLength);
 const terrain=await import('../../src/terrain.js'),{initThamesMask,isInThames}=await import('../../src/thames-mask.js'),{loadM25Data,initM25Boundary,isInsideM25}=await import('../../src/m25.js');
 const thames=read('public/data/thames.json');initThamesMask(thames.points);const m25=await loadM25Data();initM25Boundary(m25.supportPoints||m25.points);await terrain.tryCreateTerrainMesh({thamesData:thames});
+const ground=groundContext(ROOT,terrain,thames,input,meta);
 const roads=readRoadNetwork(path.join(ROOT,'public/data/roads/network.bin.gz'));joinRoadEnds(roads);
 const query=clearanceIndex(roads,['overground','tube-surface'].map(n=>read('public/data/'+n+'.json')));
 const airport=createAirportSuppression(read('src/airport-data.json')),stations=createStationBuildingIndex(read('public/data/station-buildings.json'));
@@ -57,7 +60,7 @@ for(const file of read('public/data/surface/tiles/manifest.json').tiles.sort((a,
   for(const a of [angle0-1,angle0,angle0+1])if(a>=0&&a<=127){const th=a/128*Math.PI/2;if(Math.abs(th-r.theta)>Math.PI/180)continue;const f=G.frameRect(r.ring,th);envelope.push(...G.rectPoly(f.cx,f.cz,f.w+.2,f.h+.2,th));}
   const candidates=query(bounds(envelope));counts.buildings++;
   if(candidates.some(f=>convexOverlap(poly,f))){
-   counts.intrusiveBefore++;const recordBounds=[dt.minX,dt.minZ,dt.minX+6553.5,dt.minZ+6553.5],accept=stationGuard(bounds(envelope),drawn,stations.hidesBox({x:b.cx,z:b.cz}));let fit=refitClearance(r,drawn,candidates,recordBounds,accept),method='grid';
+   counts.intrusiveBefore++;const recordBounds=[dt.minX,dt.minZ,dt.minX+6553.5,dt.minZ+6553.5],stationAccept=stationGuard(bounds(envelope),drawn,stations.hidesBox({x:b.cx,z:b.cz})),groundAccept=groundCondition(drawn,ground,o,o===10777712?2.51:Infinity),accept=fit=>stationAccept(fit)&&groundAccept(fit);let fit=refitClearance(r,drawn,candidates,recordBounds,accept),method='grid';
    if(!fit){fit=refitExact(r,drawn,candidates,recordBounds,accept);method='exact';}
    if(fit){
     const x=Math.round((fit.x-dt.minX)*10),z=Math.round((fit.z-dt.minZ)*10);if(x<0||z<0||x>65535||z>65535)throw Error('Refit outside record frame');
@@ -74,7 +77,7 @@ for(const file of read('public/data/surface/tiles/manifest.json').tiles.sort((a,
 }
 if(counts.buildings!==bin.readUInt32LE(8))throw Error('Reference population differs');
 meta.shape='Minimum-area rectangles with bounded road-clearance refits; see rectangleClearance';
-meta.rectangleClearance={version:1,referenceSha256:sha(input),method:'Bounded rectangle refit within true outline frame, centre inside outline, no loss of rectangle fraction inside footprint, area within 1%, angle within 1 degree; full road/service/rail network eroded 1m',counts};
+meta.rectangleClearance={version:2,referenceSha256:sha(input),method:'Bounded rectangle refit within true outline frame, centre inside outline, no loss of rectangle fraction inside footprint, area within 1%, angle within 1 degree; full road/service/rail network eroded 1m; dry displayed base-corner gap at Master 1.1 at most preview + 0.5m (Moorgate record 10777712 at most 2.51m)',counts};
 meta.payloadSha256=sha(bin);
 const metadataText=JSON.stringify(meta,null,2);
 if(args['dry-run']!=='1'){
