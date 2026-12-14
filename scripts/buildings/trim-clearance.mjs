@@ -27,12 +27,16 @@ import {groundCondition} from './ground-clearance.mjs';
 import proj4 from 'proj4';
 import {BNG_REF_E,BNG_REF_N} from '../../src/coordinates.js';
 installNodeEnv();
+// These station-hidden refits exceed L3 when only drawn buildings cover corners.
+// Retain their preview rectangles; record offsets are valid only for this payload.
+const KEEP_PREVIEW_RECTANGLES={referenceSha256:'df2b31cca6786c4c217ddb81ff6e83193229b1c4aaffb67726ac3e965de18118',offsets:new Set([6277762,7888224,10099160])};
 const args=Object.fromEntries(process.argv.slice(2).reduce((a,v,i,s)=>i%2?a:(a.push([v.replace(/^--/,''),s[i+1]]),a),[]));
 if(!args.reference||!args.evidence)throw Error('Pinned --reference and scratch --evidence paths are required');
 const out=path.join(ROOT,'public/data/surface/baked'),guard={root:ROOT,promote:false};
 await assertBakeOutput(out,['buildings.bin','meta.json'],guard);
 const read=f=>JSON.parse(fs.readFileSync(path.join(ROOT,f))),sha=b=>createHash('sha256').update(b).digest('hex');
 const input=fs.readFileSync(path.join(args.reference,'buildings.bin')),bin=Buffer.from(input),square=fs.readFileSync(path.join(args.reference,'buildings-square.bin'));
+if(KEEP_PREVIEW_RECTANGLES.offsets.size&&sha(input)!==KEEP_PREVIEW_RECTANGLES.referenceSha256)throw Error('Retained preview rectangle offsets require reference SHA-256 '+KEEP_PREVIEW_RECTANGLES.referenceSha256);
 if(bin.readUInt32LE(0)!==0x32424755)throw Error('Reference must be preview UGB2');
 const meta=JSON.parse(fs.readFileSync(path.join(args.reference,'meta.json')));
 if(meta.payloadSha256!==sha(input)||meta.rectangleClearance)throw Error('Reference must be an unmodified, hash-matching preview');
@@ -60,7 +64,10 @@ for(const file of read('public/data/surface/tiles/manifest.json').tiles.sort((a,
   for(const a of [angle0-1,angle0,angle0+1])if(a>=0&&a<=127){const th=a/128*Math.PI/2;if(Math.abs(th-r.theta)>Math.PI/180)continue;const f=G.frameRect(r.ring,th);envelope.push(...G.rectPoly(f.cx,f.cz,f.w+.2,f.h+.2,th));}
   const candidates=query(bounds(envelope));counts.buildings++;
   if(candidates.some(f=>convexOverlap(poly,f))){
-   counts.intrusiveBefore++;const recordBounds=[dt.minX,dt.minZ,dt.minX+6553.5,dt.minZ+6553.5],stationAccept=stationGuard(bounds(envelope),drawn,stations.hidesBox({x:b.cx,z:b.cz})),groundAccept=groundCondition(drawn,ground,o,o===10777712?2.51:Infinity),accept=fit=>stationAccept(fit)&&groundAccept(fit);let fit=refitClearance(r,drawn,candidates,recordBounds,accept),method='grid';
+   counts.intrusiveBefore++;
+   if(KEEP_PREVIEW_RECTANGLES.offsets.has(o))counts.remaining++;
+   else{
+   const recordBounds=[dt.minX,dt.minZ,dt.minX+6553.5,dt.minZ+6553.5],stationAccept=stationGuard(bounds(envelope),drawn,stations.hidesBox({x:b.cx,z:b.cz})),groundAccept=groundCondition(drawn,ground,o,o===10777712?2.51:Infinity),accept=fit=>stationAccept(fit)&&groundAccept(fit);let fit=refitClearance(r,drawn,candidates,recordBounds,accept),method='grid';
    if(!fit){fit=refitExact(r,drawn,candidates,recordBounds,accept);method='exact';}
    if(fit){
     const x=Math.round((fit.x-dt.minX)*10),z=Math.round((fit.z-dt.minZ)*10);if(x<0||z<0||x>65535||z>65535)throw Error('Refit outside record frame');
@@ -69,6 +76,7 @@ for(const file of read('public/data/surface/tiles/manifest.json').tiles.sort((a,
     if(predicates.some(test=>test(source)!==test(next))||terrain.getReservoirFootDelta(source.x,source.z)!==terrain.getReservoirFootDelta(next.x,next.z))meta.identityCentres[o]=[source.x,source.z];else delete meta.identityCentres[o];
     changes.push({tile:file.file,record,offset:o,source,old:drawn,fit,sourceArea:r.area});counts.fixed++;counts[method]++;
    }else counts.remaining++;
+   }
   }
   record++;
  }
