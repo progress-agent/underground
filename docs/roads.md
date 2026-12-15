@@ -153,8 +153,8 @@ browser creates typed-array views and attaches one part per frame after landing.
 The Roads toggle and `?roads=0` stop loading and dispose the buffers. Roads retain
 the existing below-surface/submerged predicates and FrontSide back-face guard.
 
-Look 2 is the default: darker asphalt, lighter pavement and the existing near-ground
-kerb/slab cue. Look 3 adds centre and edge lines and faint asphalt mottle through
+Look 3 (Painted lines) is the default since 14Dec26m (D-076). Look 2 (Plain) has darker
+asphalt, lighter pavement and the existing near-ground kerb/slab cue. Look 3 adds centre and edge lines and faint asphalt mottle through
 the same two materials and uniform, without extra draw calls or a switch-time
 compile. `?roadlook=2|3` and the HUD select both paths. The 100mm line widths follow
 [Traffic Signs Manual chapter 5 (2018), figures 2-1 and 2-6](https://assets.publishing.service.gov.uk/media/5c4ace6ded915d38a0611abc/traffic-signs-manual-chapter-05.pdf).

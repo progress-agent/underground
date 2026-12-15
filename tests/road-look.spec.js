@@ -1,21 +1,23 @@
 import {test,expect,devices} from '@playwright/test';
 test.setTimeout(240000);
-test('default Plain look switches to Painted lines and back without new road programs',async({page})=>{
+test('default Painted lines switch to Plain and back without new road programs',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
  await page.goto('/?fast=1&buildings=baked');
  await page.waitForFunction(()=>window.__ug?.roads.stats.state==='ready'&&__ug.lateLayers.settled(),null,{timeout:180000});
- await expect(page.locator('#roadLook')).toHaveValue('2');
+ // Desktop now loads outline set a after landing, with programs of its own; count only once it is in.
+ await page.waitForFunction(()=>__ug.outlines?.stats.state==='ready',null,{timeout:180000});
+ await expect(page.locator('#roadLook')).toHaveValue('3');
  await page.locator('#hudDetails > summary').click();
  const before=await page.evaluate(()=>({look:__ug.roads.look,programs:__ug.composer.renderer.info.programs.length,materials:[__ug.roads.material.uuid,__ug.roads.bridgeMaterial.uuid]}));
- await page.selectOption('#roadLook','3');await page.waitForTimeout(200);
- expect(await page.evaluate(()=>__ug.roads.look)).toBe(3);
+ await page.selectOption('#roadLook','2');await page.waitForTimeout(200);
+ expect(await page.evaluate(()=>__ug.roads.look)).toBe(2);
  const after=await page.evaluate(()=>({programs:__ug.composer.renderer.info.programs.length,materials:[__ug.roads.material.uuid,__ug.roads.bridgeMaterial.uuid]}));
  expect(after.programs).toBe(before.programs);expect(after.materials).toEqual(before.materials);
- await page.selectOption('#roadLook','2');expect(await page.evaluate(()=>__ug.roads.look)).toBe(2);expect(errors).toEqual([]);
+ await page.selectOption('#roadLook','3');expect(await page.evaluate(()=>__ug.roads.look)).toBe(3);expect(errors).toEqual([]);
 });
-test('URL selects Painted lines and Roads off restores the unchanged raster weight',async({page})=>{
- await page.goto('/?fast=1&roadlook=3&roads=0');await page.waitForFunction(()=>window.__ug?.groundReady);
- await expect(page.locator('#roadLook')).toHaveValue('3');expect(await page.evaluate(()=>__ug.roads.look)).toBe(3);
+test('URL selects Plain and Roads off restores the unchanged raster weight',async({page})=>{
+ await page.goto('/?fast=1&roadlook=2&roads=0');await page.waitForFunction(()=>window.__ug?.groundReady);
+ await expect(page.locator('#roadLook')).toHaveValue('2');expect(await page.evaluate(()=>__ug.roads.look)).toBe(2);
  expect(await page.evaluate(async()=>{const m=await import('/src/road-style.js');return m.roadRasterWeight.value;})).toBe(1);
  await page.evaluate(()=>document.getElementById('roadsVisible').click());
  await page.waitForFunction(()=>__ug.roads.stats.state==='ready',null,{timeout:180000});

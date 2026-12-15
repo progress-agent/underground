@@ -42,6 +42,8 @@ test.beforeAll(async ({ browser }, info) => {
   await page.addInitScript(FREEZE);
   await page.goto(`${info.project.use.baseURL ?? 'http://localhost:5266'}/?fast=1&buildings=baked&mh=1.1`);
   await page.waitForFunction(READY, null, { timeout: 240000 });
+  // s26:O, D-076: the desktop default loads outline set a after the landing; compare renders once it has finished, not while its tiles change.
+  await page.waitForFunction(() => window.__ug.outlines?.stats.state === 'ready', null, { timeout: 240000 });
   await page.evaluate(() => { window.__ug.setRenderQualityMode('manual'); window.__ug.renderQuality.set({ scale: 1, samples: 4 }); window.__ug.sim.paused = true; });
 });
 test.afterAll(async () => { await page?.close(); });

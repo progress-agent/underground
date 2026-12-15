@@ -37,6 +37,8 @@ test.beforeAll(async ({ browser }) => {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   await load(page, '/?fast=1&buildings=baked&mh=1.1');
+  // s26:O, D-076: the desktop default loads outline set a after the landing. Its boxes leave tile by tile, so wait for the last one.
+  await page.waitForFunction(() => window.__ug.outlines?.stats.state === 'ready', null, { timeout: 240000 });
   await page.evaluate(() => { const u = window.__ug; u.setRenderQualityMode('manual'); u.renderQuality.set({ scale: 1, samples: 4 }); u.sim.paused = true; });
 });
 test.afterAll(async () => { await page?.close(); });
@@ -128,13 +130,14 @@ test('baked: source-centre suppression is retained after rectangle centres move'
       const a = o.instanceMatrix.array;
       for (let i = 0; i < o.count; i++) { total++; const x=a[i*16+12],z=a[i*16+14],source=sourceByCentre.get(`${x.toFixed(1)},${z.toFixed(1)}`);if(idx.hidesBox({x:source?.[0]??x,z:source?.[1]??z}))inside++; }
     });
-    return { inside, total, stats: u.bakedStats };
+    // s26:O, D-076: outline set a takes the boxes it replaces out of their tiles; they are drawn as outlines, so they still count.
+    return { inside, total, stats: u.bakedStats, outlineHidden: u.outlines?.stats.hidden ?? 0 };
   });
   console.log('baked hiding', JSON.stringify({ hid, ...r, tiles }));
   expect(r.inside, 'no drawn source identity inside its suppression footprint').toBe(0);
   expect(hid.baked).toBeGreaterThan(200);
   expect(hid.baked).toBeLessThan(450);
-  expect(r.stats.buildings).toBe(r.total);
+  expect(r.stats.buildings).toBe(r.total + r.outlineHidden);
   expect(hid.missedBeforeReady).toBe(0);
 });
 

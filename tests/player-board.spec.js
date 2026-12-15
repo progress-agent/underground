@@ -58,7 +58,10 @@ test.describe('the skateboard', () => {
         });
       };
     });
-    await h.boot();
+    // s26:O, D-076: the King's Cross start was chosen as open ground against the boxes. Outline set a (the desktop default) draws the real
+    // outline of the building to its west, whose wall stands within a metre of it, so a left turn from there meets the wall. These
+    // tests are about the board's handling, not the outlines: they run on the boxes.
+    await h.boot('/?fast=1&buildings=baked&outlines=0');
     await h.activatePedestrian();
   });
   test.afterAll(async () => { expect(errors, 'no console or page errors').toEqual([]); await page.close(); });

@@ -320,6 +320,8 @@ test.describe('in the running app', () => {
     // Measure a static scene after the newly streamed road geometry has arrived.
     await page.evaluate(()=>{const u=window.__ug;u.camera.position.set(2952.9,337.8,-732.9);u.controls.target.set(1910.1,196.2,-783.7);u.controls.update();});
     await page.waitForFunction(()=>window.__ug.lateLayers.settled()&&(!window.__ug.roads.enabled||['ready','idle'].includes(window.__ug.roads.stats.state)),null,{timeout:180000});
+    // s26:O, D-076: the desktop default loads outline set a after the landing. Its boxes leave tile by tile, so wait for the last one.
+    await page.waitForFunction(() => window.__ug.outlines?.stats.state === 'ready', null, { timeout: 240000 });
     const r = await page.evaluate(async () => {
       const u = window.__ug, sun = window.__ugSun, cache = u.shadowCache.stats;
       sun.setShadowsEnabled(true, { persist: false });

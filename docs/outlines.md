@@ -1,7 +1,8 @@
 # Real footprint trial
 
-`?outlines=0` is the default. `a` selects the bounded on-road trial; `b` selects
-irregular buildings. Neither is a preference and neither changes the default.
+Since 14Dec26m (D-076) a desktop browser draws set `a`, the bounded on-road set, by
+default (`src/outline-default.js`). A touch device keeps `0` until Jordan rules on its
+frame cost. `?outlines=0|a|b` overrides both; `b` selects irregular buildings.
 Data inherit the existing sources: © OpenStreetMap contributors, ODbL 1.0,
 and © Microsoft Building Footprints. Microsoft publishes
 [GlobalMLBuildingFootprints under CDLA Permissive 2.0](https://github.com/microsoft/GlobalMLBuildingFootprints#license).

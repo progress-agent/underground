@@ -15,6 +15,8 @@ test('normal post-opening Pedestrian entry creates no WebGL programs',async({pag
   await page.goto('/?buildings=baked');
   await page.waitForFunction(()=>window.__ug?.intro.getPhase()==='done'&&__ug.lateLayers.settled()
     &&__ug.player.loaded&&__ug.roads.stats.state==='ready',null,{timeout:240000});
+  // s26:O, D-076: the desktop default loads outline set a after the landing. Its boxes leave tile by tile, so wait for the last one.
+  await page.waitForFunction(() => window.__ug.outlines?.stats.state === 'ready', null, { timeout: 240000 });
   const count=await page.evaluate(()=>__entryPrograms.length);
   await page.evaluate(()=>__ug.modes.activate('pedestrian'));
   await page.waitForFunction(()=>{

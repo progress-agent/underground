@@ -70,6 +70,7 @@ import { resolveBuildingsPath, BUILDINGS_PATH_REV } from './buildings-path.js';
 // ── sprint:D ──
 import { registerGroundNight, updateNightScene } from './night-scene.js';
 import { createRoads, ROAD_CLEARANCE_CANON } from './roads.js';
+import { defaultOutlineSet } from './outline-default.js'; // D-076
 import { createStars } from './stars.js';
 import { createSunSystem } from './sun.js';
 // ── /sprint:D ──
@@ -1428,8 +1429,9 @@ if (roadLookControl) { roadLookControl.value = String(roads.look);
   roadLookControl.addEventListener('change', () => roads.setLook(roadLookControl.value)); }
 
 
-// s26:O: the default path has no import, data request, geometry or identity allocation.
-const outlineSet = ['a','b'].includes(getUrlStringParam('outlines')) ? getUrlStringParam('outlines') : null;
+// s26:O, D-076: set a is the desktop default. A touch device keeps the rectangles unless the link asks:
+// the set makes its frames about 20% longer into town. Off imports, requests and allocates nothing.
+const outlineSet = defaultOutlineSet(location.search, TOUCH_UI);
 let outlineBuildings = null, outlineStarted = false;
 function updateOutlineTrial() {
   if (!outlineSet) return;
