@@ -371,6 +371,9 @@ for (const [leg, from, toward, until] of [[1, 'Swiss Cottage', 'Finchley Road', 
 test('surface trains pass through the walker in the open: rumble and a brief shake, never a stop', async () => {
   await page.mouse.click(5, 300); // a user gesture: the mode voices have a bus
   await unmute(page);             // nothing sounds before Unmute (Q1): the train voice under test is the recorded one (audio.trains.through)
+  // The open-air roll decodes after Unmute; a pass met before it is ready is silent by contract (a missing sound is silent), so
+  // wait for it rather than race it (the full serial run met a train 3 s in and read no through voice, 19Dec26s).
+  await page.waitForFunction(() => window.__ug?.audio?.parts?.bank?.entries?.get('t2-open-roll')?.state === 'decoded', null, { timeout: 30000 });
   const r = await page.evaluate(async () => {
     const ug = window.__ug, m = ug.modes.registry.get('pedestrian');
     const frame = () => new Promise(res => requestAnimationFrame(res));

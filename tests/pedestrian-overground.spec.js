@@ -701,6 +701,8 @@ test('O-TWD: "towards" text at Hackney Downs, Edmonton Green, Liverpool Street, 
 test('O-PAS: an Overground train in the walker\'s lane passes through it in the open: rumble and a brief shake, never a stop; the other lane never does', async () => {
   await page.mouse.click(5, 300); // a user gesture: the mode voices have a bus
   await unmute(page);             // nothing sounds before Unmute (Q1): the train voice under test is the recorded one (audio.trains.through)
+  // Wait for the open-air roll to decode: a pass met before it is ready is silent by contract, so do not race it (19Dec26s).
+  await page.waitForFunction(() => window.__ug?.audio?.parts?.bank?.entries?.get('t2-open-roll')?.state === 'decoded', null, { timeout: 30000 });
   const run = (laneOpposite) => page.evaluate(async (laneOpposite) => {
     const ug = window.__ug, m = ug.modes.registry.get('pedestrian');
     const frame = () => new Promise(res => requestAnimationFrame(res));
