@@ -376,7 +376,12 @@ test.describe('Lane F: footsteps, board, bodies, water events', () => {
 
   // ── M3 ───────────────────────────────────────────────────────────────────────────────────────────────────────
   test('M3 twenty mode switches leave node and buffer counts stable within 2', async () => {
-    const snap = () => h.ev(() => { const a = window.__ug.audio, l = a.ledger; return { nodes: a.nodes, voices: a.voices, buffers: l.ids.length, held: l.held, mode: window.__ug.modes.activeId }; });
+    // a spot car or bird ringing at the snapshot is not a leak (since the spot gaps were fixed, 19Dec26s, they do fire here): wait until
+    // no bed one-shot sounds. A leaked node never drains, so the check still catches one.
+    const snap = async () => {
+      await page.waitForFunction(() => (window.__ug.audio.beds?.live ?? 0) === 0, null, { timeout: 20000 });
+      return h.ev(() => { const a = window.__ug.audio, l = a.ledger; return { nodes: a.nodes, voices: a.voices, buffers: l.ids.length, held: l.held, mode: window.__ug.modes.activeId }; });
+    };
     const cycle = ['pedestrian', 'drone', 'balloon', 'deity'];
     const go = async (i) => { await h.ev((id) => window.__ug.modes.activate(id), cycle[i % 4]); await h.wait(450); await sampleLedger(); };
     for (let i = 0; i < 4; i++) await go(i);                 // warm-up: one lap, so every voice and set has been built once
