@@ -5,6 +5,7 @@
 //   src/audio/beds.js     the altitude, ground-crossing, depth, chalk, water and tunnel beds; spots; the chalk reverb
 //   src/audio/curves.js   the pure arithmetic (unit-tested)
 //   src/audio/trains.js   Lane T's interface (silent for now)
+//   src/audio/surface.js  the underfoot class for footsteps and the board; src/audio/foot.js the walker's shared state and residency (Lane F)
 //
 // Nothing is created, fetched or decoded before the Unmute click: setMuted(false), called inside that click, is the unlock.
 // The procedural beds, the Thames emitter ring and the brown-noise train pool of the old engine are gone (Jordan: "a white
@@ -16,6 +17,8 @@ import { createBeds } from './audio/beds.js';
 import { createTrains } from './audio/trains.js';
 import { createRiverProbe } from './audio/river.js';
 import { createAudioState } from './audio/state.js';
+import { surface } from './audio/surface.js';
+import { FOOT, footResidency } from './audio/foot.js';
 import { clamp } from './audio/curves.js';
 import { createTap } from './audio/debug.js'; // dev only: unused (and dropped) in production builds
 
@@ -52,7 +55,7 @@ function build() {
   E.setVolume(pendingVolume);
   E.hooks.audible = () => { hasPrev = false; beds?.onAudible(); };
   E.hooks.resumed = () => { hasPrev = false; beds?.onAudible(); };
-  E.hooks.silenced = () => { beds?.stopAll(); bank.releaseAll(); };
+  E.hooks.silenced = () => { beds?.stopAll(); FOOT.stop?.(); bank.releaseAll(); };
   // beds need the context's nodes, so they are made once the context exists (E.unmute creates it)
 }
 
@@ -60,6 +63,7 @@ function ensureBeds() {
   if (beds || !E.ctx) return;
   beds = createBeds({ E, bank, trains });
   trains.attach({ E, bank, buses: beds.buses, addResidencyRule: beds.addResidencyRule });
+  beds.addResidencyRule(footResidency); // Lane F: steps, board, bodies and water events (design s11)
   for (const r of ruleQueue) beds.addResidencyRule(r);
   if (DEV) installDebug();
 }
@@ -101,10 +105,21 @@ export function initSpatialSources({ trainSystem, thamesPoints } = {}) {
   if (thamesPoints?.length) probe.setPoints(thamesPoints);
 }
 export function getTrainSystem() { return trainSystemRef; }
-/** For mode-sfx.js: the context and the node its voices feed (post mute, volume and the limiter's input; no depth filter). */
+/**
+ * For mode-sfx.js: the context, the node its voices feed (post mute, volume and the limiter's input; no depth filter), and (Lane F)
+ * the engine's node helpers, the bank and the audio state of the last frame. One object, rebuilt only with a new context.
+ */
+let busObj = null;
 export function getMasterBus() {
-  return E?.ctx && beds && E.state !== 'off' && E.state !== 'failed' ? { ctx: E.ctx, input: beds.buses.modes } : null;
+  if (!(E?.ctx && beds && E.state !== 'off' && E.state !== 'failed')) return null;
+  if (!busObj || busObj.ctx !== E.ctx) busObj = { ctx: E.ctx, input: beds.buses.modes, E, bank, get state() { return lastState; } };
+  return busObj;
 }
+/**
+ * Sources for the underfoot probe (audio:F): `roads` () => the roads handle (createRoads), `ground` () => the baked ground's CPU
+ * texture state (pixels, size, bbox, channels, parkChannel), or null. Given once by main.js; each may be absent.
+ */
+export function initSurfaceSources(src) { surface.setSources(src); }
 /** A teleport (station card, view link): no one-shots, the beds crossfade in 0.6 s. The facade also detects jumps by itself. */
 export function markTeleport() { forcedTeleport = true; }
 /** Lane T and Lane F add what should be decoded for them: fn(state, wanted) sets wanted[id] = true. */
@@ -119,6 +134,7 @@ export function dispose() { beds?.stopAll(); trains?.dispose(); bank?.dispose();
 export function updateAudio(dt, S) {
   if (!E || !beds) return;
   if (!E.active()) { hasPrev = false; return; }
+  { const gr = surface.greenery(S.x, S.z, clockT); if (gr >= 0) S.greenery = gr; } // audio:F: park rules (design s1) from the baked greenery mask
   if (override) Object.assign(S, override);
   lastState = S;
   const d = dt > 0.0001 ? dt : 0.0001;
@@ -179,6 +195,8 @@ export function audioDebug() {
     drive(fields) { override = fields ? { ...(override || {}), ...fields } : null; },
     teleport: markTeleport,
     get parts() { return { E, bank, beds, trains }; },
+    get surface() { return surface; },
+    get foot() { return FOOT; },
     unlock, setMuted, setMasterVolume, setTabVisible,
   };
   return api;

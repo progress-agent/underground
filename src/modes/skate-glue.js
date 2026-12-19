@@ -289,6 +289,7 @@ export function createBoardController({ ctx, body, P, VE, K, world, hooks }) {
     },
 
     figureState: figureView,
+    get skate() { return sk; }, // audio:F: push and pushPhase for the board's sounds
     get on() { return sk.on; },
     get pending() { return sk.pending; },
     debug() {

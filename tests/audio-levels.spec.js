@@ -15,7 +15,7 @@ const PLACES = {
 };
 
 async function unmuteAt(page, place) {
-  await page.evaluate((p) => window.__ug.audio.drive(p), place);
+  await page.evaluate((p) => window.__ug.audio.drive({ greenery: 0, ...p }), place); // greenery is read from the ground now (Lane F): pinned off here
   await unmute(page);
   await page.waitForFunction(() => window.__ug.audio.tap?.enabled && window.__ug.audio.ctxState === 'running', null, { timeout: 8000 });
 }

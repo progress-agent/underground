@@ -256,18 +256,20 @@ export function createCollisionService({
     return Number.isFinite(y) ? y : null;
   }
 
-  function standHeightAt(x, z, feetY = Infinity, step = 2) {
+  const solidWho = { layer: '' };
+  function standHeightAt(x, z, feetY = Infinity, step = 2, who = null) {
     let best = groundHeightAt(x, z);
+    if (who) who.kind = 'ground';
     // ── s14:S ── a map box that stands across the deck or ramp the body is on is not a roof to it
     solidWorld.update();
     const onSlab = solidWorld.corridorsAt(x, z, feetY, step, corridor).length > 0;
     forEachBuilding(x, x, z, z, (minX, maxX, minZ, maxZ, baseY, roofY,a,o) => {
       if (!covers(a,o,x,z)) return;
       if (onSlab && solidWorld.boxTouches(corridor, minX, maxX, minZ, maxZ, a, o)) return;
-      if (roofY <= feetY + step && (best === null || roofY > best)) best = roofY;
+      if (roofY <= feetY + step && (best === null || roofY > best)) { best = roofY; if (who) who.kind = 'roof'; }
     });
-    const solid = solidWorld.standOn(x, z, feetY, step);
-    if (solid > NEG_SOLID && (best === null || solid > best)) best = solid;
+    const solid = solidWorld.standOn(x, z, feetY, step, who ? solidWho : null);
+    if (solid > NEG_SOLID && (best === null || solid > best)) { best = solid; if (who) who.kind = solidWho.layer; }
     // ── /s14:S ──
     return best;
   }
@@ -470,6 +472,10 @@ export function createCollisionService({
     containsBuildingAt,
     groundHeightAt,
     standHeightAt,
+    // ── audio:F ── what a body at (x, z) stands on: standHeightAt's own answer plus which support won (out.kind: 'ground' | 'roof'
+    // | 'bridge' | 'motorway' | 'station' | 'tideway' | 'outline'); out.y is the height. Heights are unchanged.
+    supportAt(x, z, feetY, step, out) { out.y = standHeightAt(x, z, feetY, step, out); return out; },
+    // ── /audio:F ──
     waterAt,
     isInWater: (x, y, z) => !!isSubmerged(x, y, z),
     moveAndSlide,
