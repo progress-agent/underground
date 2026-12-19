@@ -116,7 +116,7 @@ export function river({ w, h, over, hw, sub, sinAz }, out) {
     if (hh > 25) gain *= 1 - clamp((hh - 25) / 35, 0, 1);
     lean = 0;
   } else {
-    const we = Math.hypot(Math.max(0, w), Math.max(0, h - 2)); // height above the bank counts as distance
+    const wb = w > 0 ? w : 0, hb = h > 2 ? h - 2 : 0, we = Math.sqrt(wb * wb + hb * hb); // height above the bank counts as distance
     gain = we < 10 ? 1 : 10 / we;
     if (we > 90) gain *= clamp((120 - we) / 30, 0, 1);
     lean = clamp(sinAz, -1, 1) * Math.min(1, Math.max(0, w) / 30);

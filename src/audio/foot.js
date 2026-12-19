@@ -20,6 +20,7 @@ export const FOOT = {
   tick: null,           // set by mode-sfx.js: housekeeping at the beds' 30 Hz tick
 };
 
+const BOARD_IDS = ['board-roll', 'board-push', 'board-land', 'board-pop', 'board-tick'];
 const HYS_UP = 6, HYS_DOWN = 8;   // grass and water sets: wanted below 6 m, kept to 8 m (never churn at the boundary)
 
 /** A residency rule for beds.addResidencyRule: fn(state, wanted). Also the 30 Hz tick of the mode voices. */
@@ -35,7 +36,7 @@ export function footResidency(S, wanted) {
   const wet = onFoot && (S.inWater || S.sub > 0 || S.w < 40) && S.d <= 0;
   wanted['steps-wade'] = wet; wanted['w-strokes'] = wet; wanted['w-climb'] = wet;
   const board = ped && FOOT.board;
-  for (const id of ['board-roll', 'board-push', 'board-land', 'board-pop', 'board-tick']) wanted[id] = board;
+  for (let i = 0; i < BOARD_IDS.length; i++) wanted[BOARD_IDS[i]] = board;
   wanted['drone'] = drone;
   const swimming = S.sub > 0 || (S.inWater && S.hw < 1);
   wanted['burner'] = balloon || (ped && S.d <= 0 && S.pedPhase === 0 && !swimming);

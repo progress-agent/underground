@@ -12,7 +12,8 @@ export function createBank({ engine, indexUrl = '/audio/index.json', fetchImpl =
   const B = {
     index: null,
     base: '',
-    entries: new Map(),     // id -> { meta, compressed: ArrayBuffer|null, buffer: AudioBuffer|null, refs, state }
+    entries: new Map(),     // id -> { meta, compressed: ArrayBuffer|null, buffer: AudioBuffer|null, refs, state, id }
+    list: [],               // the same entries in an array: the per-tick sync walks this one (a Map walk allocates)
     queue: [],
     busy: false,
     wanted: Object.create(null),
@@ -43,7 +44,7 @@ export function createBank({ engine, indexUrl = '/audio/index.json', fetchImpl =
         return;
       }
       const ids = Object.keys(B.index.sounds || {});
-      for (const id of ids) B.entries.set(id, { meta: B.index.sounds[id], compressed: null, buffer: null, refs: 0, state: 'new' });
+      for (const id of ids) { const e = { meta: B.index.sounds[id], compressed: null, buffer: null, refs: 0, state: 'new', id }; B.entries.set(id, e); B.list.push(e); }
       B.ready = true;
       await Promise.all(ids.map(async (id) => {
         const e = B.entries.get(id);
@@ -69,9 +70,10 @@ export function createBank({ engine, indexUrl = '/audio/index.json', fetchImpl =
   B.sync = (wanted) => {
     if (!B.ready) return;
     B.wanted = wanted;
-    for (const [id, e] of B.entries) {
-      const want = !!wanted[id];
-      if (want && !e.buffer && e.state === 'fetched' && !e.queued) { e.queued = true; B.queue.push(id); }
+    const list = B.list;
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i], want = !!wanted[e.id];
+      if (want && !e.buffer && e.state === 'fetched' && !e.queued) { e.queued = true; B.queue.push(e.id); }
       else if (!want && e.buffer && e.refs === 0) release(e);
     }
     pump();
@@ -81,8 +83,9 @@ export function createBank({ engine, indexUrl = '/audio/index.json', fetchImpl =
     B.ledger.now -= bytesOf(e.buffer); e.buffer = null; e.state = 'fetched'; B.ledger.released++;
   }
 
-  async function pump() {
-    if (B.busy || !engine.ctx) return;
+  /** Called every tick: a plain function, so a tick with nothing queued makes no Promise. */
+  function pump() { if (!B.busy && engine.ctx && B.queue.length) decodeQueue(); }
+  async function decodeQueue() {
     B.busy = true;
     try {
       while (B.queue.length) {
@@ -128,6 +131,6 @@ export function createBank({ engine, indexUrl = '/audio/index.json', fetchImpl =
   /** Sum of the sizes of the buffers actually held (cross-check of the ledger, acceptance M1). */
   B.heldBytes = () => { let n = 0; for (const e of B.entries.values()) if (e.buffer) n += bytesOf(e.buffer); return n; };
   B.heldIds = () => { const a = []; for (const [id, e] of B.entries) if (e.buffer) a.push(id); return a; };
-  B.dispose = () => { B.releaseAll(); B.entries.clear(); B.ready = false; B.loading = null; };
+  B.dispose = () => { B.releaseAll(); B.entries.clear(); B.list.length = 0; B.ready = false; B.loading = null; };
   return B;
 }

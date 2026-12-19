@@ -182,7 +182,7 @@ export function createSurfaceProbe() {
    * `bodyState`: 'ground' | 'air' | 'swim'. `phase`: the Pedestrian's audioPhase. Returns the committed class.
    */
   function update(t, x, feetY, z, bodyState, phase) {
-    const moved = Math.hypot(x - P.x, z - P.z);
+    const mdx = x - P.x, mdz = z - P.z, moved = Math.sqrt(mdx * mdx + mdz * mdz);
     if (moved > TELEPORT_M) first = true; // a place() or a station card: no hysteresis across a jump
     if (!first && moved < NEAR_REQUERY_M && t - P.t < REQUERY_S) return P.cls;
     const t0 = globalThis.performance ? performance.now() : 0;

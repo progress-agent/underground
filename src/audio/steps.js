@@ -143,7 +143,8 @@ export class ClassLatch {
     if (first) { this.cls = raw; this.pending = null; this.commits++; return this.cls; }
     if (raw === this.cls) { this.pending = null; return this.cls; }
     if (this.pending !== raw) { this.pending = raw; this.ax = x; this.az = z; this.at = t; return this.cls; }
-    if (Math.hypot(x - this.ax, z - this.az) >= this.minMove || t - this.at >= this.holdS) {
+    const mx = x - this.ax, mz = z - this.az;
+    if (mx * mx + mz * mz >= this.minMove * this.minMove || t - this.at >= this.holdS) {
       this.cls = raw; this.pending = null; this.commits++;
     }
     return this.cls;

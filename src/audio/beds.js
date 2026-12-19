@@ -97,6 +97,7 @@ export function createBeds({ E, bank, trains, tap = false }) {
   const SG = { lpHz: 20000, gain: 1 };
   const EP = { weight: 0, rate: 1, lpHz: 2400, levelDb: 0, hushDb: 0 };
   const RV = { gain: 0, lpHz: 20000, lean: 0 };
+  const RIV = { w: 0, h: 0, over: false, hw: 0, sub: 0, sinAz: 0 };   // river()'s input, rewritten in place each tick
   const PN = { a: 0, b: 0 };
   const RU = { rate: 0.5, gapMul: 1, levelDb: 0, gap: 12 };
   const rules = [];
@@ -275,7 +276,7 @@ export function createBeds({ E, bank, trains, tap = false }) {
     acc = 0;
     // residency: what should be decoded now
     residency(S, wanted);
-    for (const r of rules) r(S, wanted);
+    for (let i = 0; i < rules.length; i++) rules[i](S, wanted);
     bank.sync(wanted);
     // layers
     altitudeWeights(S.h, A);
@@ -292,7 +293,8 @@ export function createBeds({ E, bank, trains, tap = false }) {
     s2.drive(now, T.s2, T.s2 * SG.gain);
     if (s3.drive(now, T.s3, T.s3 * SG.gain)) s3.hpHz(A.s3HpHz);
     // W1: the river voice
-    river({ w: S.w, h: S.h, over: S.inWater, hw: S.hw, sub: S.sub, sinAz: S.riverSin }, RV);
+    RIV.w = S.w; RIV.h = S.h; RIV.over = S.inWater; RIV.hw = S.hw; RIV.sub = S.sub; RIV.sinAz = S.riverSin;
+    river(RIV, RV);
     T.w1 = S.d > 0 ? 0 : RV.gain; T.riverLean = RV.lean;
     if (w1.drive(now, T.w1, T.w1 * SG.gain)) { leanPans(RV.lean, 0.6, PN); w1.pans(PN.a, PN.b); w1.lpHz(RV.lpHz); }
     // W2: underwater

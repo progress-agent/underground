@@ -152,7 +152,7 @@ export function createTrains() {
     c.speed = hasV ? Math.sqrt(vx * vx + vy * vy + vz * vz) : 0;
     if (!hasV) return false;                       // first sighting: the next tick has a velocity
     const dx = c.x - Lx, dy = c.y - Ly, dz = c.z - Lz;
-    const horiz = Math.hypot(dx, dz), dist = Math.hypot(horiz, dy);
+    const horiz = Math.sqrt(dx * dx + dz * dz), dist = Math.sqrt(horiz * horiz + dy * dy);
     c.horiz = horiz; c.dist = dist;
     if (dist > RANGE_M) return false;
     const sp = c.speed;
@@ -473,7 +473,7 @@ export function createTrains() {
       duckDb = TL.THROUGH_DUCK_DB + part;
     } else duckDb = 0;
     // free the voices that have faded out
-    for (let i = dying.length - 1; i >= 0; i--) if (now >= dying[i].dyingAt) { freeChain(dying[i]); dying.splice(i, 1); }
+    for (let i = dying.length - 1; i >= 0; i--) if (now >= dying[i].dyingAt) { freeChain(dying[i]); dying[i] = dying[dying.length - 1]; dying.pop(); }
   }
 
   function update(S, dt) {
