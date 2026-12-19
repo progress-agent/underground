@@ -5043,7 +5043,7 @@ function tick(frameTime) {
     AS.sub = _submergedBlend;
     const _ws = waterSurfaceAt(camera.position.x, camera.position.z); // the water footprint (a bridge counts: its height above the water is hw)
     AS.inWater = _ws !== null && _ws !== undefined;
-    AS.hw = AS.inWater ? _ws / ved - AS.y : 1e6;
+    AS.hw = AS.inWater ? AS.y - _ws / ved : 1e6; // the camera's height ABOVE the water, real metres (negative once below the surface)
     const me = camera.matrixWorld.elements, rl = Math.hypot(me[0], me[2]);
     if (rl > 1e-4) { AS.rx = me[0] / rl; AS.rz = me[2] / rl; }
     const _ped = modeSystem?.registry.activeId === 'pedestrian' ? modeSystem.registry.get('pedestrian') : null;
