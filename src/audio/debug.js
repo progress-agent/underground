@@ -123,26 +123,28 @@ export function createTap(E) {
       for (let s = 0; s + h <= w.length; s += h) out.push(w.subarray(s, s + h));
       return out;
     },
-    /** Per 100 ms: RMS dBFS and the 4 to 16 kHz band level (for the Unmute test). Windows are shorter than the FFT frame, so the band uses zero padding. */
+    /** Per 100 ms: RMS dBFS and the 4 to 16 kHz band level (for the Unmute test). Every window is analysed whole, at any sample rate. */
     perWindow(seconds, hopS = 0.1, endAgo = 0, win = null) {
       const sr = E.ctx.sampleRate;
       const all = win || api.window(seconds, endAgo), h = Math.floor(hopS * sr), parts = [];
       for (let s = 0; s + h <= all.length; s += h) parts.push(all.subarray(s, s + h));
-      return parts.map((w) => {
-        const pad = new Float32Array(N); pad.set(w.subarray(0, Math.min(N, w.length)));
-        return { rms: rmsDb(w), high: bandDbPad(pad, w.length, 4000, 16000, sr) };
-      });
+      return parts.map((w) => ({ rms: rmsDb(w), high: windowBandDb(w, 4000, 16000, sr) }));
     },
   };
   return api;
 }
-// a single zero-padded frame: mean power over the real samples only
-function bandDbPad(pad, len, f0, f1, sr) {
-  const re = new Float64Array(N), im = new Float64Array(N);
-  let wsum = 0;
-  for (let i = 0; i < len; i++) { const w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (len - 1 || 1)); re[i] = pad[i] * w; wsum += w * w; }
+const nextPow2 = (n) => { let p = 1; while (p < n) p <<= 1; return p; };
+/**
+ * The mean square (dB) of the part of one window that lies between f0 and f1: every sample of `w` is used (a 100 ms window is 4,800
+ * samples at 48 kHz and 8,820 at 88.2 kHz), zero-padded to the next power of two, not tapered, so a burst at either edge counts in full.
+ * By Parseval the band's mean square is 2 x sum |X_k|^2 over its bins / (M x len); the whole spectrum would give the window's own RMS.
+ */
+export function windowBandDb(w, f0, f1, sr) {
+  const len = w.length, M = nextPow2(Math.max(2, len));
+  const re = new Float64Array(M), im = new Float64Array(M);
+  for (let i = 0; i < len; i++) re[i] = w[i];
   fft(re, im);
   let sum = 0;
-  for (let k = 1; k < N / 2; k++) { const f = k * sr / N; if (f >= f0 && f < f1) sum += 2 * (re[k] * re[k] + im[k] * im[k]) / (N * Math.max(wsum, 1e-9) ) * (N / N); }
-  return toDb(sum * (len / N) ** 0); // mean-square of the band within the window
+  for (let k = 1; k < M / 2; k++) { const f = k * sr / M; if (f >= f0 && f < f1) sum += 2 * (re[k] * re[k] + im[k] * im[k]); }
+  return toDb(sum / (M * Math.max(1, len)));
 }
