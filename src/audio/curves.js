@@ -154,6 +154,31 @@ export function birdGap(u, greenery) { return greenery ? 6 + u * 8 : 30 + u * 30
 export function dripGap(u) { return 12 + u * 28; }
 export const dripLevel = (c) => (c <= 3 ? 0 : 1 - smooth((c - 100) / 100));
 
+// ── A fixed-size history ───────────────────────────────────────────────────
+/**
+ * The event histories (crossings, one-shots) are rings of preallocated entries, in every build: a long session never grows them, and
+ * pushing writes into an existing entry. last(k) is for the dev surface only and does allocate (a copy, oldest first).
+ */
+export class EventRing {
+  constructor(size = 64) {
+    this.size = size; this.total = 0;
+    this.items = new Array(size);
+    for (let i = 0; i < size; i++) this.items[i] = { t: 0, id: '', s: 0, c: 0 };
+  }
+  push(t, id, s = 0, c = 0) {
+    const e = this.items[this.total % this.size];
+    e.t = t; e.id = id; e.s = s; e.c = c;
+    this.total++;
+  }
+  get length() { return Math.min(this.total, this.size); }
+  clear() { this.total = 0; return this; }
+  last(k = this.size) {
+    const n = Math.min(k, this.length), out = new Array(n);
+    for (let i = 0; i < n; i++) { const e = this.items[(this.total - n + i) % this.size]; out[i] = { t: e.t, id: e.id, s: e.s, c: e.c }; }
+    return out;
+  }
+}
+
 // ── Design s3: the crossing one-shots and their re-arm rules ───────────────
 export const X_FIRE_DEPTH_M = 0.5;
 export const REARM_M = 5, REARM_S_XING = 4, REARM_S_CHALK = 6;
@@ -172,7 +197,7 @@ export class CrossingTrigger {
     this.armedXing = true; this.armedChalk = true;
     this.tXing = -1e9; this.tChalk = -1e9;
     this.farXing = true; this.farChalk = true; // has the listener been 5 m away since the last fire?
-    this.log = []; // dev: {t, id}
+    this.log = this.log ? this.log.clear() : new EventRing(64); // the last 64 crossings: {t, id, s, c}
   }
   step(s, c, t, teleport) {
     let fired = 0;
@@ -195,10 +220,10 @@ export class CrossingTrigger {
     if (this.armedXing) {
       if (this.prevS > -X_FIRE_DEPTH_M && s <= -X_FIRE_DEPTH_M) fired |= 1;
       else if (this.prevS < X_FIRE_DEPTH_M && s >= X_FIRE_DEPTH_M) fired |= 2;
-      if (fired) { this.armedXing = false; this.farXing = false; this.tXing = t; this.log.push({ t, id: fired & 1 ? 'x1' : 'x2', s }); }
+      if (fired) { this.armedXing = false; this.farXing = false; this.tXing = t; this.log.push(t, fired & 1 ? 'x1' : 'x2', s, 0); }
     }
     if (this.armedChalk && this.prevC < X_FIRE_DEPTH_M && c >= X_FIRE_DEPTH_M) {
-      fired |= 4; this.armedChalk = false; this.farChalk = false; this.tChalk = t; this.log.push({ t, id: 'x3', c });
+      fired |= 4; this.armedChalk = false; this.farChalk = false; this.tChalk = t; this.log.push(t, 'x3', 0, c);
     }
     this.prevS = s; this.prevC = c;
     return fired;

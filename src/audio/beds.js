@@ -14,7 +14,7 @@
 import {
   clamp, dbToLin, eqIn, eqOut, smooth, altitudeWeights, surfaceGroup, earthParams, chalkIn, chalkOutOfEarth, earthReverbSend,
   river, leanPans, isNight, birdsAllowed, mulberry32, carGap, birdGap, dripGap, dripLevel, speedDb, rumbleParams,
-  CrossingTrigger, ReverbGate, rt60For, residency, FIRST_EVENT_S,
+  CrossingTrigger, ReverbGate, rt60For, residency, FIRST_EVENT_S, EventRing,
 } from './curves.js';
 import { buildChalkReverb, REVERB_NODE_COUNT } from './reverb.js';
 
@@ -145,6 +145,7 @@ export function createBeds({ E, bank, trains, tap = false }) {
 
   // ── one-shots ──
   let live = 0;
+  const shotLog = new EventRing(64);   // the last 64 one-shots: {t, id}
   const sounding = new Set();   // one-shot sources still sounding: a mute takes them down with everything else
   function oneShot(id, { gain = 1, rate = 1, pan = 0, seg = -1, bus = events, wet = 0, dry = 1 } = {}) {
     if (!E.eventsOpen()) return false;   // the event gate (acceptance Q2): crossings and spots alike wait out the first 3 s after Unmute
@@ -166,7 +167,7 @@ export function createBeds({ E, bank, trains, tap = false }) {
     let w = null;
     if (wet > 0 && rev) { w = E.gain(gain * wet); p.connect(w); w.connect(reverbIn); }
     E.start(s, 0, off, dur);
-    live++; C.shots = (C.shots || 0) + 1; (C.shotLog ||= []).push({ id, t });
+    live++; C.shots = (C.shots || 0) + 1; shotLog.push(t, id);
     s._ugShot = { id, g, p, w };
     sounding.add(s);
     s.onended = () => { sounding.delete(s); s._ugShot = null; E.free(s, g, p, w); bank.drop(id); live--; };
@@ -373,7 +374,7 @@ export function createBeds({ E, bank, trains, tap = false }) {
       return {
         targets: { ...T }, rev: !!rev, gate: { build: gate.build, open: gate.open, wasInChalk: gate.wasInChalk, suppressed: gate.suppressed },
         reverbBuilds: C.reverbBuilds || 0, reverbTeardowns: C.reverbTeardowns || 0, rumbles: C.rumbles || 0,
-        running: beds.filter(b => b.running).map(b => b.id), live, shots: C.shots || 0, shotLog: (C.shotLog || []).slice(-40), xlog: xing.log.slice(-40),
+        running: beds.filter(b => b.running).map(b => b.id), live, shots: C.shots || 0, shotLog: shotLog.last(40), xlog: xing.log.last(40),
         // the modelled output power of the beds from the live gain nodes (dB), for the crossfade smoothness test
         bedPowerDb: bedPowerDb(),
         values: {

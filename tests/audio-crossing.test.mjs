@@ -14,7 +14,7 @@ test('a descent from 2 m above to 40 m below fires X1 once, at 0.5 m below', () 
   for (let s = 2; s >= -40; s -= 0.1) path.push(s);
   const f = run(trig, path);
   assert.equal(f.length, 1); assert.equal(f[0][1], 1);
-  assert.ok(trig.log[0].id === 'x1');
+  assert.ok(trig.log.last()[0].id === 'x1');
 });
 
 test('a rise from 40 m below to 2 m above fires X2 once, at 0.5 m above', () => {
@@ -101,4 +101,24 @@ test('reverb gate: approach without entering tears down 12 s after leaving -20',
   g.step(-19, t += 1); g.step(-14, t += 1); assert.ok(g.open);
   g.step(-18, t += 1); assert.ok(!g.open && g.build);
   g.step(-25, t += 1); g.step(-25, t += 13); assert.ok(!g.build);
+});
+
+test('the crossing log is a fixed ring: ten thousand crossings keep the last 64 and allocate no new entries', () => {
+  const trig = new CrossingTrigger(), ring = trig.log, slots = ring.items.slice();
+  let t = 0, fired = 0;
+  for (let i = 0; i < 10000; i++) {
+    // down through the surface, away 6 m for 5 s, back up through it, away again: each pass fires
+    for (const s of [1, -1, -6, -6, 1, 6, 6]) { const hit = trig.step(s, -300, t += s === -6 || s === 6 ? 5 : 0.1, false); if (hit) fired++; }
+  }
+  assert.ok(fired >= 10000, `${fired} crossings fired`);
+  assert.equal(trig.log, ring, 'the same ring');
+  assert.equal(ring.items.length, 64);
+  assert.equal(ring.length, 64);
+  assert.equal(ring.total, fired);
+  assert.ok(ring.items.every((e, i) => e === slots[i]), 'every entry is one of the preallocated objects');
+  const last = ring.last(5);
+  assert.equal(last.length, 5);
+  assert.ok(last.every((e, i) => i === 0 || e.t > last[i - 1].t), 'oldest first');
+  trig.reset();
+  assert.equal(trig.log, ring, 'reset reuses the ring'); assert.equal(trig.log.length, 0);
 });

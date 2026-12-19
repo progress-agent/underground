@@ -117,3 +117,14 @@ test('the shared players refuse every one-shot in the first 3 s after Unmute, an
   f.E.unmuteAt = 20; f.clock.t = 21;
   assert.equal(playShot(kit, 'x1-down', {}), false);
 });
+
+// ── finding 6: the one-shot history is a ring ──
+test('ten thousand one-shots leave a bounded history: debug() shows the last 40, in order', () => {
+  const f = rig();
+  f.E.unmuteAt = 0; f.clock.t = 5;
+  for (let i = 0; i < 10000; i++) { f.clock.t += 0.001; f.beds.oneShot('x1-down', { gain: 1 }); }
+  const log = f.beds.debug().shotLog;
+  assert.equal(log.length, 40);
+  assert.ok(log.every((e, i) => i === 0 || e.t > log[i - 1].t));
+  assert.equal(f.beds.debug().shots, 10000);
+});
