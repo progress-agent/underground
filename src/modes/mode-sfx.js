@@ -36,7 +36,7 @@
 import { feedTunnelPass } from '../audio/train-feed.js';
 import { surface } from '../audio/surface.js';
 import { FOOT } from '../audio/foot.js';
-import { LoopVoice, playShot } from '../audio/voices.js';
+import { LoopVoice, playShot, stopShots } from '../audio/voices.js';
 import { mulberry32 } from '../audio/curves.js';
 import {
   STEP, CLASS_LAW, BOARD, dbToLin, clamp, stepInterval, stepParams, pickVariant,
@@ -47,6 +47,7 @@ import {
 const GLIDE = 0.06;       // seconds, setTargetAtTime constant for continuous voices
 const BURNER_GAIN = 0.79; // the burner at -20 dBFS RMS: its file is mastered to the jetpack's -18 (design s9)
 const PUSH_ON = 0.02;
+const SUB_QUIET_S = 0.6;  // the jetpack's tone is taken down this long after the thrust reaches zero
 
 export function createModeSfx({ getMasterBus = () => null } = {}) {
   let g = null; // built graph
@@ -57,12 +58,8 @@ export function createModeSfx({ getMasterBus = () => null } = {}) {
     const bus = getMasterBus();
     if (!bus?.ctx || !bus?.input) return null;
     const ctx = bus.ctx;
-    // Jetpack's one generated sound (design s8): a 42 Hz tone 12 dB under the re-pitched burner recording. It enters the modes bus
-    // directly (the recordings are mastered to level).
-    const jetSub = ctx.createOscillator(); jetSub.type = 'sawtooth'; jetSub.frequency.value = 42;
-    const jetSubLP = ctx.createBiquadFilter(); jetSubLP.type = 'lowpass'; jetSubLP.frequency.value = 140;
-    const jetSubGain = ctx.createGain(); jetSubGain.gain.value = 0;
-    jetSub.connect(jetSubLP).connect(jetSubGain).connect(bus.input); jetSub.start();
+    // Jetpack's one generated sound (design s8): a 42 Hz tone 12 dB under the re-pitched burner recording. It is made when the
+    // jetpack first sounds and taken down (stopped, disconnected) once the jetpack has been quiet for SUB_QUIET_S or the voices stop.
 
     // ── s30:P ── The synthesised tunnel-train voice (band-passed white noise) was removed on 19Dec26s: the recorded train
     // voices in src/audio/trains.js own every pass, and with no recording a pass is silent (asset contract: a missing id is silent).
@@ -78,7 +75,7 @@ export function createModeSfx({ getMasterBus = () => null } = {}) {
       roll: new LoopVoice(kit, 'board-roll', { width: BOARD.width, lp: true, tau: 0.12 }),
     } : null;
 
-    g = { ctx, jetSubGain, kit, V,
+    g = { ctx, bus, sub: null, kit, V,
       // control values (what levels() reports); the 30 Hz tick drives the voices from these
       ctl: { jet: 0, drone: -1, burner: 0 },
       nextStep: 0, stepFoot: 0, last1: -1, last2: -1, lastSet: '', lastStroke1: -1, lastStroke2: -1, lastPush1: -1, lastLand1: -1,
@@ -113,17 +110,40 @@ export function createModeSfx({ getMasterBus = () => null } = {}) {
     V.drone.drive(now, c.drone >= 0 ? droneGain(c.drone) : 0, droneRate(Math.max(0, c.drone)));
     V.burner.drive(now, BURNER_GAIN * c.burner);
     V.jet.drive(now, c.jet > 0 ? jetGain(c.jet) : 0, jetRate(c.jet), 0, JET_HP_HZ);
-    graph.jetSubGain.gain.setTargetAtTime(c.jet > 0 ? jetSubGain(c.jet) : 0, now, GLIDE);
+    if (c.jet > 0) {
+      const sub = graph.sub || startSub(graph);
+      if (sub) { sub.quietAt = -1; sub.gain.gain.setTargetAtTime(jetSubGain(c.jet), now, GLIDE); }
+    } else if (graph.sub) {
+      graph.sub.gain.gain.setTargetAtTime(0, now, GLIDE);
+      if (graph.sub.quietAt < 0) graph.sub.quietAt = now; else if (now - graph.sub.quietAt > SUB_QUIET_S) stopSub(graph);
+    }
     // the board's roll: on the board and on the ground only
     const v = FOOT.speed;
     if (FOOT.board && FOOT.state === 'ground') V.roll.drive(now, dbToLin(boardDb(FOOT.cls, v)), boardRate(FOOT.cls, v), boardLpHz(FOOT.cls));
     else V.roll.drive(now, 0, 1);
   }
+  /** The 42 Hz tone: oscillator -> low-pass -> gain -> the modes bus. One set of nodes while the jetpack sounds, none otherwise. */
+  function startSub(graph) {
+    const E = graph.kit?.E;
+    if (!E) return null;
+    const osc = E.osc('sawtooth', 42), lp = E.filter('lowpass', 140, 0.5), gain = E.gain(0);
+    osc.connect(lp).connect(gain).connect(graph.bus.input);
+    E.start(osc);
+    return (graph.sub = { osc, lp, gain, quietAt: -1 });
+  }
+  function stopSub(graph) {
+    const sub = graph.sub;
+    if (!sub) return;
+    graph.sub = null;
+    graph.kit.E.kill(sub.osc);
+    graph.kit.E.free(sub.lp, sub.gain);
+  }
   function stopVoices() {
     if (!g?.V) return;
     for (const k of Object.keys(g.V)) g.V[k].stop();
     g.ctl.jet = 0; g.ctl.drone = -1; g.ctl.burner = 0;
-    g.jetSubGain.gain.cancelScheduledValues(0); g.jetSubGain.gain.value = 0;
+    stopSub(g);
+    stopShots(g.kit);
   }
 
   function oneStep(graph, cls, v, delayS = 0, gainMul = 1, rateMul = 1, forceSet = null) {

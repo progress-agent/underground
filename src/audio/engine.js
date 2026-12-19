@@ -47,6 +47,8 @@ export function createEngine({ tap = false, onState = null } = {}) {
   E.gain = (v = 1) => { const n = E.ctx.createGain(); n.gain.value = v; E.nodeCount++; return n; };
   E.filter = (type, f, q = 0.5) => { const n = E.ctx.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; E.nodeCount++; return n; };
   E.pan = (p = 0) => { const n = E.ctx.createStereoPanner(); n.pan.value = p; E.nodeCount++; return n; };
+  /** A tone source, counted like the others; start() it with E.start and take it down with E.kill. */
+  E.osc = (type, hz) => { const n = E.ctx.createOscillator(); n.type = type; n.frequency.value = hz; E.nodeCount++; n._ugLive = false; return n; };
   E.delay = (t, max = 1) => { const n = E.ctx.createDelay(max); n.delayTime.value = t; E.nodeCount++; return n; };
   E.merger = (n = 2) => { const m = E.ctx.createChannelMerger(n); E.nodeCount++; return m; };
   /** A looping or one-shot buffer source; counts as a voice from start() to its end. */

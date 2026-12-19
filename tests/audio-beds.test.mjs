@@ -81,3 +81,20 @@ test('nothing but the rumble fires in the first 3 s after Unmute (spots, drips)'
     assert.deepEqual(dbg.shotLog.filter((s) => s.t < 3), []);
   }
 });
+
+// ── finding 3: a mute takes down every source (beds.stopAll) ──
+test('stopAll stops the chalk rumble and any one-shot still ringing: no source left running, no buffer reference held', () => {
+  const f = rig(), S = street({ altM: -110, h: 0, d: 110, D: 100, c: 10 });
+  run(f, S, 2.5);
+  assert.equal(f.beds.debug().rumbles, 1, 'the chalk rumble began');
+  assert.ok(f.beds.oneShot('x3-chalk', { gain: 1 }));
+  const before = f.E.running().length;
+  assert.ok(before >= 3, `beds, rumble and a shot are running (${before})`);
+  f.beds.stopAll();
+  assert.deepEqual(f.E.running().map((s) => s.buffer), [], 'nothing left running');
+  assert.equal(f.E.voices, 0);
+  assert.equal(f.beds.debug().live, 0);
+  // a later Unmute may start a rumble again
+  run(f, S, 9);
+  assert.equal(f.beds.debug().rumbles, 2);
+});

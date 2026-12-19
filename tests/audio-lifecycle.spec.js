@@ -123,4 +123,73 @@ test.describe('M3 lifecycle', () => {
     expect(Math.abs(end.n - base.n)).toBeLessThanOrEqual(2);
     expect(Math.abs(end.v - base.v)).toBeLessThanOrEqual(2);
   });
+
+  // ── fix round 1, finding 3: after a mute no source is left running (acceptance M3), seen by a spy of our own ──
+  /** Every OscillatorNode and AudioBufferSourceNode that has been start()ed and has not yet fired 'ended'. */
+  const spySources = (page) => page.addInitScript(() => {
+    window.__live = new Set();
+    for (const P of [OscillatorNode.prototype, AudioBufferSourceNode.prototype]) {
+      const start = P.start;
+      P.start = function (...a) {
+        window.__live.add(this);
+        this.addEventListener('ended', () => window.__live.delete(this));
+        return start.apply(this, a);
+      };
+    }
+  });
+  const running = (page) => page.evaluate(() => {
+    const out = { osc: 0, buf: 0, loops: 0 };
+    for (const n of window.__live) { if (n instanceof OscillatorNode) out.osc++; else { out.buf++; if (n.loop) out.loops++; } }
+    return { ...out, voices: window.__ug.audio.voices, held: window.__ug.audio.ledger.held, nodes: window.__ug.audio.nodes };
+  });
+
+  test('M3 the jetpack\'s 42 Hz tone exists only while the jetpack sounds; a mute leaves no source running and no decoded audio held', async ({ page }) => {
+    await spySources(page); await routeFixtures(page);
+    await boot(page);
+    await page.evaluate(() => window.__ug.audio.drive({ altM: 1.5, chalkDepthM: 100, hour: 12, greenery: 0 }));
+    await unmute(page);
+    await page.waitForFunction(() => window.__ug.audio.fade > 0.99, null, { timeout: 8000 });
+    await page.evaluate(() => window.__ug.modes.sfx.jetpack(0));   // builds the mode graph
+    await sleep(1500);
+    expect((await running(page)).osc, 'no tone before the jetpack fires').toBe(0);
+    await page.evaluate(() => window.__ug.modes.sfx.jetpack(1));
+    await sleep(700);
+    const on = await running(page);
+    expect(on.osc, 'the tone while the jetpack sounds').toBe(1);
+    await page.evaluate(() => window.__ug.modes.sfx.jetpack(0));
+    await sleep(1500);
+    expect((await running(page)).osc, 'taken down once the jetpack is quiet').toBe(0);
+    await page.evaluate(() => window.__ug.modes.sfx.jetpack(1));
+    await sleep(700);
+    const before = await running(page);
+    expect(before.osc).toBe(1); expect(before.buf, 'the beds are running too').toBeGreaterThan(0);
+    await page.locator('#audioMute').click();
+    await sleep(1000);
+    const off = await running(page);
+    console.log('R1 jetpack mute +1 s', JSON.stringify(off));
+    expect(off.osc, 'tone stopped').toBe(0);
+    expect(off.buf, 'no buffer source left running').toBe(0);
+    expect(off.voices).toBe(0);
+    expect(off.held, 'decoded audio released').toBe(0);
+  });
+
+  test('M3 unmuted in the chalk: the rumble\'s looping source stops on mute and its buffer is released', async ({ page }) => {
+    await spySources(page); await routeFixtures(page);
+    await boot(page);
+    await page.evaluate(() => window.__ug.audio.drive({ altM: -120, chalkDepthM: 100, hour: 12, greenery: 0 }));
+    await unmute(page);
+    await page.waitForFunction(() => window.__ug.audio.beds?.rumbles >= 1, null, { timeout: 15000 });
+    await sleep(500);
+    const before = await running(page);
+    expect(before.loops, 'looping sources running (beds and the rumble)').toBeGreaterThan(0);
+    expect(before.held).toBeGreaterThan(0);
+    await page.locator('#audioMute').click();
+    await sleep(1000);
+    const off = await running(page);
+    console.log('R1 chalk mute +1 s', JSON.stringify({ before, off }));
+    expect(off.buf, 'no source left running').toBe(0);
+    expect(off.osc).toBe(0);
+    expect(off.voices).toBe(0);
+    expect(off.held, 'decoded audio released (the rumble held t1-tunnel-roll)').toBe(0);
+  });
 });

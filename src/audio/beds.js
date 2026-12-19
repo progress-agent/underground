@@ -146,6 +146,7 @@ export function createBeds({ E, bank, trains, tap = false }) {
 
   // ── one-shots ──
   let live = 0;
+  const sounding = new Set();   // one-shot sources still sounding: a mute takes them down with everything else
   function oneShot(id, { gain = 1, rate = 1, pan = 0, seg = -1, bus = events, wet = 0, dry = 1 } = {}) {
     const buf = bank.acquire(id);
     if (!buf) return false;
@@ -166,7 +167,9 @@ export function createBeds({ E, bank, trains, tap = false }) {
     if (wet > 0 && rev) { w = E.gain(gain * wet); p.connect(w); w.connect(reverbIn); }
     E.start(s, 0, off, dur);
     live++; C.shots = (C.shots || 0) + 1; (C.shotLog ||= []).push({ id, t });
-    s.onended = () => { E.free(s, g, p, w); bank.drop(id); live--; };
+    s._ugShot = { id, g, p, w };
+    sounding.add(s);
+    s.onended = () => { sounding.delete(s); s._ugShot = null; E.free(s, g, p, w); bank.drop(id); live--; };
     return true;
   }
   function duck(db, holdS, recoverS) {
@@ -195,7 +198,7 @@ export function createBeds({ E, bank, trains, tap = false }) {
   }
 
   // ── scheduled events ──
-  let nextCar = -1, nextBird = -1, nextDrip = -1, nextRumble = -1, rumbling = false;
+  let nextCar = -1, nextBird = -1, nextDrip = -1, nextRumble = -1, rumbling = false, rumbleVoice = null;
   function schedule(S, now) {
     const afterFirst = now > E.unmuteAt + FIRST_EVENT_S;
     const above = S.d <= 0 && S.h < 25 && S.sub <= 0 && !(S.inWater && S.hw < 1);
@@ -249,7 +252,8 @@ export function createBeds({ E, bank, trains, tap = false }) {
     p.pan.setValueAtTime(-0.4 * side, t); p.pan.linearRampToValueAtTime(0.4 * side, t + dur);
     E.start(s, 0, ls + rand() * (le - ls)); E.stop(s, t + dur + 0.05);
     rumbling = true; C.rumbles = (C.rumbles || 0) + 1;
-    s.onended = () => { E.free(s, lp, g, p, dryG, wetG); bank.drop('t1-tunnel-roll'); rumbling = false; };
+    rumbleVoice = { s, lp, g, p, dryG, wetG };
+    s.onended = () => { rumbleVoice = null; E.free(s, lp, g, p, dryG, wetG); bank.drop('t1-tunnel-roll'); rumbling = false; };
     nextRumble = now + dur + RU.gap;
   }
 
@@ -325,7 +329,20 @@ export function createBeds({ E, bank, trains, tap = false }) {
     lastTick = now;
   }
 
+  /** Take down what is sounding outside the beds: the rumble's looping source and any one-shot still ringing. Their end handlers never run. */
+  function stopEvents() {
+    if (rumbleVoice) {
+      const v = rumbleVoice; rumbleVoice = null; v.s.onended = null;
+      E.kill(v.s); E.free(v.lp, v.g, v.p, v.dryG, v.wetG); bank.drop('t1-tunnel-roll'); rumbling = false;
+    }
+    for (const s of sounding) {
+      const o = s._ugShot; s.onended = null; s._ugShot = null;
+      E.kill(s); E.free(o.g, o.p, o.w); bank.drop(o.id); live--;
+    }
+    sounding.clear();
+  }
   function stopAll() {
+    stopEvents();
     for (const b of beds) b.stop();
     if (u1Send) { E.free(u1Send); u1Send = null; u1SendSlew = null; }
     if (rev) { try { reverbIn.disconnect(rev.input); } catch (_) { /* noop */ } rev.dispose(); rev = null; }

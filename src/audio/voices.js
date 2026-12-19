@@ -112,6 +112,19 @@ export function playShot(kit, id, { seg = -1, gain = 1, rate = 1, pan = 0, lpHz 
   g.gain.linearRampToValueAtTime(0, t + len);
   E.start(s, delayS > 0 ? t : 0, off, dur);
   kit.shots = (kit.shots || 0) + 1;
-  s.onended = () => { E.free(s, f, g, p); bank.drop(id); };
+  s._ugShot = { id, f, g, p };
+  (kit.live ||= new Set()).add(s);
+  s.onended = () => { kit.live.delete(s); s._ugShot = null; E.free(s, f, g, p); bank.drop(id); };
   return true;
+}
+
+/** Stop every shot still sounding and free its nodes (the engine went quiet: mute, hidden tab). Their end handlers never run. */
+export function stopShots(kit) {
+  if (!kit?.live) return;
+  const { E, bank } = kit;
+  for (const s of kit.live) {
+    const o = s._ugShot; s.onended = null; s._ugShot = null;
+    E.kill(s); E.free(o.f, o.g, o.p); bank.drop(o.id);
+  }
+  kit.live.clear();
 }
