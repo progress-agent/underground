@@ -200,27 +200,27 @@ export function createBeds({ E, bank, trains, tap = false }) {
     const afterFirst = now > E.unmuteAt + FIRST_EVENT_S;
     const above = S.d <= 0 && S.h < 25 && S.sub <= 0 && !(S.inWater && S.hw < 1);
     if (above) {
-      if (nextCar < 0) nextCar = Math.max(now, E.unmuteAt + FIRST_EVENT_S) + 4 + rand() * carGap(rand, isNight(S.hour));
-      if (nextBird < 0) nextBird = Math.max(now, E.unmuteAt + FIRST_EVENT_S) + 2 + rand() * birdGap(rand, S.greenery > 0);
+      if (nextCar < 0) nextCar = Math.max(now, E.unmuteAt + FIRST_EVENT_S) + carGap(rand(), isNight(S.hour));
+      if (nextBird < 0) nextBird = Math.max(now, E.unmuteAt + FIRST_EVENT_S) + birdGap(rand(), S.greenery > 0);
       if (afterFirst && now >= nextCar) {
         oneShot('spot-car', { gain: A.s1, rate: 0.9 + rand() * 0.2, pan: (rand() * 2 - 1) * 0.7, bus: surface });
-        nextCar = now + carGap(rand, isNight(S.hour));
+        nextCar = now + carGap(rand(), isNight(S.hour));
       }
       if (afterFirst && now >= nextBird) {
         if (birdsAllowed(S.hour)) {
           const meta = bank.meta('spot-birds'), n = meta?.segments?.length || 0;
           oneShot('spot-birds', { gain: A.s1, rate: 0.9 + rand() * 0.2, pan: (rand() * 2 - 1) * 0.7, seg: n ? Math.floor(rand() * n) : -1, bus: surface });
         }
-        nextBird = now + birdGap(rand, S.greenery > 0);
+        nextBird = now + birdGap(rand(), S.greenery > 0);
       }
     }
     if (S.c > 3 && afterFirst) {
-      if (nextDrip < 0) nextDrip = now + dripGap(rand);
+      if (nextDrip < 0) nextDrip = now + dripGap(rand());
       if (now >= nextDrip) {
         const meta = bank.meta('u5-drips'), n = meta?.segments?.length || 0;
         const lv = dripLevel(S.c);
         if (lv > 0.01) oneShot('u5-drips', { gain: lv, pan: (rand() * 2 - 1) * 0.6, seg: n ? Math.floor(rand() * n) : -1, wet: 0.8, dry: 0.2 });
-        nextDrip = now + dripGap(rand);
+        nextDrip = now + dripGap(rand());
       }
     } else nextDrip = -1;
     if (S.c > 0 && rev && gate.open) {

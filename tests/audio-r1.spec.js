@@ -63,3 +63,40 @@ test.describe('finding 1: water height is the height ABOVE the water (L4, the re
     expect(r.t.w1, 'at the water edge the river is heard').toBeGreaterThan(0.3);
   });
 });
+
+/** Unmute with the place pinned by audio.drive; resolves with the ctx time of the Unmute. */
+async function startDriven(page, place) {
+  await routeFixtures(page);
+  await bootAudio(page);
+  await page.evaluate((p) => { window.__ug.sim.paused = true; window.__ug.audio.drive({ greenery: 0, hour: 12, ...p }); }, place);
+  await unmute(page);
+  await page.waitForFunction(() => window.__ug.audio.tap?.enabled && window.__ug.audio.ctxState === 'running' && window.__ug.audio.fade > 0.99, null, { timeout: 12000 });
+  return page.evaluate(() => window.__ug.audio.unmuteAt);
+}
+const shotsOf = (page, id) => page.evaluate((id) => window.__ug.audio.beds.shotLog.filter((s) => s.id === id).map((s) => s.t), id);
+const waitShots = (page, id, n, timeout) => page.waitForFunction(({ id, n }) => window.__ug.audio.beds.shotLog.filter((s) => s.id === id).length >= n, { id, n }, { timeout });
+
+test.describe('finding 2: the scheduled spots and drips fire, inside the design intervals', () => {
+  test('a car in the street by day: the first 28 to 53 s after Unmute', async ({ page }) => {
+    const u0 = await startDriven(page, { altM: 1.5, chalkDepthM: 100 });
+    await waitShots(page, 'spot-car', 1, 62000);
+    const [t] = await shotsOf(page, 'spot-car');
+    console.log('R1 first car at Unmute +', (t - u0).toFixed(2));
+    expect(t - u0).toBeGreaterThanOrEqual(3 + 25 - 1); expect(t - u0).toBeLessThanOrEqual(3 + 50 + 2);
+  });
+  test('birds over greenery by day: the first 9 to 17 s after Unmute, the next 6 to 14 s later', async ({ page }) => {
+    const u0 = await startDriven(page, { altM: 1.5, chalkDepthM: 100, greenery: 1 });
+    await waitShots(page, 'spot-birds', 2, 50000);
+    const ts = await shotsOf(page, 'spot-birds');
+    console.log('R1 birds at Unmute +', ts.map((t) => (t - u0).toFixed(2)).join(', '));
+    expect(ts[0] - u0).toBeGreaterThanOrEqual(3 + 6 - 1); expect(ts[0] - u0).toBeLessThanOrEqual(3 + 14 + 2);
+    expect(ts[1] - ts[0]).toBeGreaterThanOrEqual(6 - 0.2); expect(ts[1] - ts[0]).toBeLessThanOrEqual(14 + 0.2);
+  });
+  test('chalk drips below c = 3 m: the first 15 to 43 s after Unmute', async ({ page }) => {
+    const u0 = await startDriven(page, { altM: -110, chalkDepthM: 100 });
+    await waitShots(page, 'u5-drips', 1, 62000);
+    const [t] = await shotsOf(page, 'u5-drips');
+    console.log('R1 first drip at Unmute +', (t - u0).toFixed(2));
+    expect(t - u0).toBeGreaterThanOrEqual(3 + 12 - 1); expect(t - u0).toBeLessThanOrEqual(3 + 40 + 2);
+  });
+});

@@ -144,12 +144,12 @@ export function mulberry32(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-/** Seconds to the next car spot (design s1: 25 to 50 s by day, 60 to 120 s at night). */
-export function carGap(rand, night) { return night ? 60 + rand * 60 : 25 + rand * 25; }
+/** Seconds to the next car spot (design s1: 25 to 50 s by day, 60 to 120 s at night). `u` is one random draw in [0, 1), not the generator. */
+export function carGap(u, night) { return night ? 60 + u * 60 : 25 + u * 25; }
 /** Seconds to the next bird phrase (6 to 14 s over greenery, 30 to 60 s elsewhere). */
-export function birdGap(rand, greenery) { return greenery ? 6 + rand * 8 : 30 + rand * 30; }
+export function birdGap(u, greenery) { return greenery ? 6 + u * 8 : 30 + u * 30; }
 /** Drip gap, 12 to 40 s; fades out by c = 200 m. */
-export function dripGap(rand) { return 12 + rand * 28; }
+export function dripGap(u) { return 12 + u * 28; }
 export const dripLevel = (c) => (c <= 3 ? 0 : 1 - smooth((c - 100) / 100));
 
 // ── Design s3: the crossing one-shots and their re-arm rules ───────────────
