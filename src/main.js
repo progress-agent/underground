@@ -154,7 +154,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { createLensSystem } from './lens.js';
-import { initAudio, updateAudio, setMasterVolume, setMuted, setTabVisible, isAudioReady, initSpatialSources } from './audio.js';
+import { updateAudio, setMasterVolume, setMuted, setTabVisible, isAudioReady, isAudioActive, isMuted, onAudioState, initSpatialSources, createAudioState } from './audio.js';
 import { createIntro } from './intro.js';
 import { initIntroTuner } from './intro-tuner.js';
 // ── s24:O ──
@@ -213,7 +213,7 @@ import { setTrainEconomies, trainBatchStats } from './trains.js';
 // ── sprint:A1 ──
 import { installModes } from './modes/index.js';
 import { deityRegimeSpeed } from './modes/deity-speed.js';
-import { getMasterBus } from './audio.js';
+import { getMasterBus, audioDebug } from './audio.js';
 // ── /sprint:A1 ──
 // ── s25:P ──
 import { createTubeInterior } from './tube-interior.js';
@@ -513,22 +513,9 @@ function applyLayerEconomies() {
 // ── Train system (shared state) ──
 const trainSystem = createTrainSystem({ scene, renderer, camera });
 
-// ── Audio — autoplay gesture ──
-// AudioContext requires a user gesture to start. Piggyback on first interaction.
-{
-  let audioStarted = false;
-  function tryStartAudio() {
-    if (audioStarted) return;
-    audioStarted = true;
-    initAudio(camera);
-    document.removeEventListener('click', tryStartAudio);
-    document.removeEventListener('keydown', tryStartAudio);
-    document.removeEventListener('pointerdown', tryStartAudio);
-  }
-  document.addEventListener('click', tryStartAudio, { once: false });
-  document.addEventListener('keydown', tryStartAudio, { once: false });
-  document.addEventListener('pointerdown', tryStartAudio, { once: false });
-}
+// ── Audio: nothing starts before the Unmute button (HUD). Its click creates or resumes the AudioContext (src/audio.js). ──
+// The old first-gesture unlock is gone: a click, key or touch elsewhere starts no audio and fetches nothing.
+const audioState = createAudioState(); // one object, filled and reused every frame (src/audio/state.js)
 
 // ── Tab visibility — fade audio when backgrounded ──
 document.addEventListener('visibilitychange', () => {
@@ -4356,13 +4343,17 @@ function setShaftsVisible(v) {
   }
 
   // ── Audio volume HUD ──
+  // The Unmute button IS the unlock (src/audio.js: setMuted(false) creates or resumes the AudioContext inside this click).
   const volSlider = document.getElementById('audioVolume');
   const volOut = document.getElementById('audioVolumeValue');
   const muteBtn = document.getElementById('audioMute');
-  // Default muted on first boot (matches audio.js _muted default)
-  let audioMuted = true;
-  if (muteBtn) muteBtn.textContent = 'Unmute';
-  if (volSlider) volSlider.disabled = true;
+  const paintAudioButton = () => {
+    const muted = isMuted();
+    if (muteBtn) muteBtn.textContent = muted ? 'Unmute' : 'Mute';
+    if (volSlider) volSlider.disabled = muted;
+  };
+  paintAudioButton();
+  onAudioState(() => paintAudioButton()); // 'failed' (the context never ran) puts the button back to Unmute
   if (volSlider) {
     volSlider.addEventListener('input', () => {
       const v = Number(volSlider.value) / 100;
@@ -4372,10 +4363,8 @@ function setShaftsVisible(v) {
   }
   if (muteBtn) {
     muteBtn.addEventListener('click', () => {
-      audioMuted = !audioMuted;
-      setMuted(audioMuted);
-      muteBtn.textContent = audioMuted ? 'Unmute' : 'Mute';
-      if (volSlider) volSlider.disabled = audioMuted;
+      setMuted(!isMuted());
+      paintAudioButton();
     });
   }
 
@@ -5044,15 +5033,25 @@ function tick(frameTime) {
   // ── s02:T ── exactly what the audio is told
   s02Regime.audioUnderground = isUnderground;
   // ── /s02:T ──
-  if (isAudioReady()) {
-    updateAudio(dt, {
-      cameraPosition: camera.position,
-      altitude: realAltM,
-      isUnderground,
-      surfaceY: surfaceYAtCamera,
-      focalLength: lensSystem.getFocalLength(),
-      submergedBlend: _submergedBlend,
-    });
+  if (isAudioActive()) {
+    // ── audio:E ── the one reused state object; real metres only (VE and Master are not in any of these). No raycasts.
+    const AS = audioState, ved = VERTICAL_EXAGGERATION;
+    AS.x = camera.position.x; AS.z = camera.position.z; AS.y = camera.position.y / ved;
+    AS.altM = surfaceYAtCamera !== null ? (camera.position.y - surfaceYAtCamera) / ved : camera.position.y / ved;
+    AS.chalkDepthM = surfaceYAtCamera !== null ? (surfaceYAtCamera - chalkSurfaceY) / ved : 300;
+    AS.sub = _submergedBlend;
+    const _ws = waterSurfaceAt(camera.position.x, camera.position.z); // the water footprint (a bridge counts: its height above the water is hw)
+    AS.inWater = _ws !== null && _ws !== undefined;
+    AS.hw = AS.inWater ? _ws / ved - AS.y : 1e6;
+    const me = camera.matrixWorld.elements, rl = Math.hypot(me[0], me[2]);
+    if (rl > 1e-4) { AS.rx = me[0] / rl; AS.rz = me[2] / rl; }
+    const _ped = modeSystem?.registry.activeId === 'pedestrian' ? modeSystem.registry.get('pedestrian') : null;
+    AS.pedPhase = _ped ? _ped.audioPhase : 0;
+    AS.mode = modeSystem?.registry.activeId ?? 'deity';
+    AS.hour = sunSystem.hour;
+    AS.greenery = 0; // not cheaply available (the surface texture is on the GPU): park rules stay off
+    updateAudio(dt, AS);
+    // ── /audio:E ──
   }
 
   if (renderQualityMode === 'auto') {
@@ -5399,6 +5398,7 @@ if (import.meta.env.DEV) {
     isSubmergedAt,
     WATER_TOP_Y,
     get submergedBlend() { return _submergedBlend; },
+    get audio() { return audioDebug(); }, // audio:E dev handle
     get thamesInteriorShell() { return thamesMesh?.userData?.interiorShell ?? null; },
     get thamesMesh() { return thamesMesh; },
     get overground() { return overgroundGroup; },

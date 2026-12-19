@@ -1,0 +1,128 @@
+// debug.js: dev-build measuring helpers for the output tap (sprint 19Dec26s). Never imported in production.
+//
+// The tap is an AnalyserNode after the limiter (engine.analyser) for quick level reads, plus an opt-in ring recorder
+// (a ScriptProcessorNode, deprecated but gapless in every browser) so tests can measure whole windows exactly.
+// RMS in dBFS, band levels (150 Hz to 1 kHz, 4 to 16 kHz), spectral flatness 200 Hz to 8 kHz (geometric over arithmetic
+// mean of power, Welch-averaged over 4096-point Hann frames) over the last N seconds.
+
+const N = 4096;
+
+function fft(re, im) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang);
+    for (let i = 0; i < n; i += len) {
+      let cr = 1, ci = 0;
+      for (let k = 0; k < len / 2; k++) {
+        const a = i + k, b = a + len / 2;
+        const xr = re[b] * cr - im[b] * ci, xi = re[b] * ci + im[b] * cr;
+        re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi;
+        const nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr;
+      }
+    }
+  }
+}
+const hann = new Float32Array(N);
+let hannSum2 = 0;
+for (let i = 0; i < N; i++) { hann[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1)); hannSum2 += hann[i] * hann[i]; }
+
+/** Mean power per FFT bin (Welch), hop N/2. Returns Float64Array(N/2+1) of mean-square contributions per bin. */
+export function psd(x) {
+  const out = new Float64Array(N / 2 + 1);
+  const re = new Float64Array(N), im = new Float64Array(N);
+  let frames = 0;
+  for (let s = 0; s + N <= x.length; s += N / 2) {
+    for (let i = 0; i < N; i++) { re[i] = x[s + i] * hann[i]; im[i] = 0; }
+    fft(re, im);
+    for (let k = 0; k <= N / 2; k++) out[k] += (re[k] * re[k] + im[k] * im[k]) * (k === 0 || k === N / 2 ? 1 : 2) / (N * hannSum2);
+    frames++;
+  }
+  if (frames) for (let k = 0; k < out.length; k++) out[k] /= frames;
+  return out;
+}
+const toDb = (p) => 10 * Math.log10(Math.max(p, 1e-20));
+export function rmsDb(x) { let s = 0; for (let i = 0; i < x.length; i++) s += x[i] * x[i]; return toDb(s / Math.max(1, x.length)); }
+export function bandDb(x, f0, f1, sr) {
+  const p = psd(x); let sum = 0;
+  for (let k = 0; k < p.length; k++) { const f = k * sr / N; if (f >= f0 && f < f1) sum += p[k]; }
+  return toDb(sum);
+}
+/** Spectral flatness 200 Hz to 8 kHz: geometric over arithmetic mean of the Welch power. */
+export function flatness(x, sr, f0 = 200, f1 = 8000) {
+  const p = psd(x); let n = 0, ls = 0, as = 0;
+  for (let k = 0; k < p.length; k++) { const f = k * sr / N; if (f >= f0 && f < f1) { const v = Math.max(p[k], 1e-20); ls += Math.log(v); as += v; n++; } }
+  return n ? Math.exp(ls / n) / (as / n) : 0;
+}
+export function maxJump(x) { let m = 0; for (let i = 1; i < x.length; i++) m = Math.max(m, Math.abs(x[i] - x[i - 1])); return m; }
+export function peakDb(x) { let m = 0; for (let i = 0; i < x.length; i++) m = Math.max(m, Math.abs(x[i])); return toDb(m * m); }
+
+export function createTap(E) {
+  let rec = null, proc = null, ring = null, wr = 0, filled = 0;
+  const api = {
+    enable(seconds = 12) {
+      if (proc || !E.ctx) return false;
+      const len = Math.ceil(E.ctx.sampleRate * seconds);
+      ring = new Float32Array(len); wr = 0; filled = 0;
+      proc = E.ctx.createScriptProcessor(1024, 1, 1);
+      proc.onaudioprocess = (e) => {
+        const d = e.inputBuffer.getChannelData(0);
+        for (let i = 0; i < d.length; i++) { ring[wr] = d[i]; wr = (wr + 1) % ring.length; }
+        filled = Math.min(ring.length, filled + d.length);
+      };
+      E.analyser.connect(proc); proc.connect(E.ctx.destination); // a silent sink so the processor runs
+      return true;
+    },
+    get enabled() { return !!proc; },
+    /** The last `seconds` of output, offset `endAgo` seconds back from now (mono, post limiter). */
+    window(seconds, endAgo = 0) {
+      const sr = E.ctx.sampleRate, n = Math.min(Math.floor(seconds * sr), filled), skip = Math.floor(endAgo * sr);
+      const out = new Float32Array(n);
+      let i0 = (wr - skip - n + ring.length * 2) % ring.length;
+      for (let i = 0; i < n; i++) out[i] = ring[(i0 + i) % ring.length];
+      return out;
+    },
+    sampleRate: () => E.ctx.sampleRate,
+    rmsDb(seconds, endAgo = 0) { return rmsDb(api.window(seconds, endAgo)); },
+    peakDb(seconds, endAgo = 0) { return peakDb(api.window(seconds, endAgo)); },
+    low(seconds, endAgo = 0) { return bandDb(api.window(seconds, endAgo), 150, 1000, E.ctx.sampleRate); },
+    high(seconds, endAgo = 0) { return bandDb(api.window(seconds, endAgo), 4000, 16000, E.ctx.sampleRate); },
+    flatness(seconds, endAgo = 0) { return flatness(api.window(seconds, endAgo), E.ctx.sampleRate); },
+    maxJump(seconds, endAgo = 0) { return maxJump(api.window(seconds, endAgo)); },
+    /** Analyser-based: RMS of the last 4096 samples, dBFS. */
+    quickRmsDb() {
+      const a = E.analyser; if (!a) return -Infinity;
+      const b = new Float32Array(a.fftSize); a.getFloatTimeDomainData(b); return rmsDb(b);
+    },
+    /** RMS (dBFS) of consecutive 100 ms windows, newest last, over the last `seconds`. */
+    windows(seconds, hopS = 0.1, endAgo = 0) {
+      const sr = E.ctx.sampleRate, w = api.window(seconds, endAgo), h = Math.floor(hopS * sr), out = [];
+      for (let s = 0; s + h <= w.length; s += h) out.push(w.subarray(s, s + h));
+      return out;
+    },
+    /** Per 100 ms: RMS dBFS and the 4 to 16 kHz band level (for the Unmute test). Windows are shorter than the FFT frame, so the band uses zero padding. */
+    perWindow(seconds, hopS = 0.1, endAgo = 0) {
+      const sr = E.ctx.sampleRate;
+      return api.windows(seconds, hopS, endAgo).map((w) => {
+        const pad = new Float32Array(N); pad.set(w.subarray(0, Math.min(N, w.length)));
+        return { rms: rmsDb(w), high: bandDbPad(pad, w.length, 4000, 16000, sr) };
+      });
+    },
+  };
+  return api;
+}
+// a single zero-padded frame: mean power over the real samples only
+function bandDbPad(pad, len, f0, f1, sr) {
+  const re = new Float64Array(N), im = new Float64Array(N);
+  let wsum = 0;
+  for (let i = 0; i < len; i++) { const w = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (len - 1 || 1)); re[i] = pad[i] * w; wsum += w * w; }
+  fft(re, im);
+  let sum = 0;
+  for (let k = 1; k < N / 2; k++) { const f = k * sr / N; if (f >= f0 && f < f1) sum += 2 * (re[k] * re[k] + im[k] * im[k]) / (N * Math.max(wsum, 1e-9) ) * (N / N); }
+  return toDb(sum * (len / N) ** 0); // mean-square of the band within the window
+}

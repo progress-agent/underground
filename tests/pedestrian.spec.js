@@ -193,7 +193,7 @@ test.describe('Pedestrian mode', () => {
       return { found: false };
     });
     expect(setup.found).toBe(true);
-    await page.mouse.click(5, 300); // a user gesture starts audio, so the jetpack roar has a bus
+    await page.evaluate(() => { document.getElementById('hudDetails').open = true; }); await page.locator('#audioMute').click(); // the Unmute button is the unlock (sprint 19Dec26s); a bare click starts no audio
     await page.waitForFunction(() => window.__ug.isAudioReady(), null, { timeout: 5000 });
     await page.keyboard.down(' ');
     await page.evaluate(() => window.__ug.fpsControls.keys.add('w'));

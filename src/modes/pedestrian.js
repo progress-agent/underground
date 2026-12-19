@@ -1467,6 +1467,14 @@ export function createPedestrianMode(ctx) {
       return true;
     },
     // ── s01:P ── test surface
+    // ── audio:E ── what the tunnel air (src/audio/beds.js) needs, without debug()'s allocations: 0 not in a line (or on the
+    // drawn open-air track), 1 in a bore, 2 at a station (platform, shaft, transfer).
+    get audioPhase() {
+      if (!active) return 0;
+      if (phase === 'tunnel') return regime === 'open' ? 0 : (arrived ? 2 : 1);
+      return phase === 'shaft' || phase === 'transfer' ? 2 : 0;
+    },
+    // ── /audio:E ──
     get openAir() { return openAir; },
     /** Per line: paths, mapped, open metres, build ms, refused stretches and Lane T's refusal counts (the brief's report). */
     openAirReport() { return openAir.debug(network()); },

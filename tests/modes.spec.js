@@ -252,7 +252,7 @@ test.describe('Conveyance modes', () => {
   test('mode SFX route to the master bus after the first gesture, and silence on switch', async ({ page }) => {
     await boot(page);
     expect(await page.evaluate(() => window.__ug.modes.sfx.levels())).toBeNull();
-    await page.mouse.click(5, 300); // user gesture starts audio
+    await page.evaluate(() => { document.getElementById('hudDetails').open = true; }); await page.locator('#audioMute').click(); // the Unmute button is the unlock (sprint 19Dec26s); a bare click starts no audio
     await page.waitForFunction(() => window.__ug.isAudioReady(), null, { timeout: 5000 });
     const r = await page.evaluate(async () => {
       const s = window.__ug.modes.sfx;

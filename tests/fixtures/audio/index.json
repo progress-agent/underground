@@ -1,0 +1,241 @@
+{
+ "version": 1,
+ "sampleRate": 48000,
+ "sounds": {
+  "s1-street": {
+   "file": "fixture-s1-street.m4a",
+   "seconds": 8.0,
+   "kind": "loop",
+   "loop": [
+    0.0,
+    8.0
+   ],
+   "segments": null,
+   "peakAt": null,
+   "levelDb": -36,
+   "licence": "test fixture (synthetic, not an asset)",
+   "record": null
+  },
+  "s2-rooftop": {
+   "file": "fixture-s2-rooftop.m4a",
+   "seconds": 6.0,
+   "kind": "loop",
+   "loop": [
+    0.0,
+    6.0
+   ],
+   "segments": null,
+   "peakAt": null,
+   "levelDb": -39,
+   "licence": "test fixture (synthetic, not an asset)",
+   "record": null
+  },
+  "s3-highair": {
+   "file": "fixture-s3-highair.m4a",
+   "seconds": 6.0,
+   "kind": "loop",
+   "loop": [
+    0.0,
+    6.0
+   ],
+   "segments": null,
+   "peakAt": null,
+   "levelDb": -42,
+   "licence": "test fixture (synthetic, not an asset)",
+   "record": null
+  },
+  "u1-earth": {
+   "file": "fixture-u1-earth.m4a",
+   "seconds": 8.0,
+   "kind": "loop",
+   "loop": [
+    0.0,
+    8.0
+   ],
+   "segments": null,
+   "peakAt": null,
+   "levelDb": -38,
+   "licence": "test fixture (synthetic, not an asset)",
+   "record": null
+  },
+  "u2-tunnel": {
+   "file": "fixture-u2-tunnel.m4a",
+   "seconds": 6.0,
+   "kind": "loop",
+   "loop": [
+    0.0,
+    6.0
+   ],
+   "segments": null,
+   "peakAt": null,
+   "levelDb": -38,
+   "licence": "test fixture (synthetic, not an asset)",
+   "record": null
+  },
+  "u3-chalk": {
+   "file": "fixture-u3-chalk.m4a",
+   "seconds": 5.0,
+   "kind": "loop",
+   "loop": [
+    0.0,
+    5.0
+   ],
+   "segments": null,
+   "peakAt": null,
+   "levelDb": -46,
+   "licence": "test fixture (synthetic, not an asset)",
+   "record": null
+  },
+  "w1-river": {
+   "file": "fixture-w1-river.m4a",
+   "seconds": 6.0,
+   "kind": "loop",
+   "loop": [
+    0.0,
+    6.0
+   ],
+   "segments": null,
+   "peakAt": null,
+   "levelDb": -34,
+   "licence": "test fixture (synthetic, not an asset)",
+   "record": null
+  },
+  "w2-underwater": {
+   "file": "fixture-w2-underwater.m4a",
+   "seconds": 5.0,
+   "kind": "loop",
+   "loop": [
+    0.0,
+    5.0
+   ],
+   "segments": null,
+   "peakAt": null,
+   "levelDb": -34,
+   "licence": "test fixture (synthetic, not an asset)",
+   "record": null
+  },
+  "t1-tunnel-roll": {
+   "file": "fixture-t1-tunnel-roll.m4a",
+   "seconds": 4.0,
+   "kind": "loop",
+   "loop": [
+    0.0,
+    4.0
+   ],
+   "segments": null,
+   "peakAt": null,
+   "levelDb": -22,
+   "licence": "test fixture (synthetic, not an asset)",
+   "record": null
+  },
+  "t2-open-roll": {
+   "file": "fixture-t2-open-roll.m4a",
+   "seconds": 4.0,
+   "kind": "loop",
+   "loop": [
+    0.0,
+    4.0
+   ],
+   "segments": null,
+   "peakAt": null,
+   "levelDb": -22,
+   "licence": "test fixture (synthetic, not an asset)",
+   "record": null
+  },
+  "t3-passby": {
+   "file": "fixture-t3-passby.m4a",
+   "seconds": 2.2,
+   "kind": "oneshot",
+   "loop": null,
+   "segments": null,
+   "peakAt": 0.9,
+   "levelDb": -4,
+   "licence": "test fixture (synthetic, not an asset)",
+   "record": null
+  },
+  "x1-down": {
+   "file": "fixture-x1-down.m4a",
+   "seconds": 1.2,
+   "kind": "oneshot",
+   "loop": null,
+   "segments": null,
+   "peakAt": null,
+   "levelDb": -8,
+   "licence": "test fixture (synthetic, not an asset)",
+   "record": null
+  },
+  "x2-up": {
+   "file": "fixture-x2-up.m4a",
+   "seconds": 0.8,
+   "kind": "oneshot",
+   "loop": null,
+   "segments": null,
+   "peakAt": null,
+   "levelDb": -12,
+   "licence": "test fixture (synthetic, not an asset)",
+   "record": null
+  },
+  "x3-chalk": {
+   "file": "fixture-x3-chalk.m4a",
+   "seconds": 1.5,
+   "kind": "oneshot",
+   "loop": null,
+   "segments": null,
+   "peakAt": null,
+   "levelDb": -6,
+   "licence": "test fixture (synthetic, not an asset)",
+   "record": null
+  },
+  "u5-drips": {
+   "file": "fixture-u5-drips.m4a",
+   "seconds": 1.0,
+   "kind": "set",
+   "loop": null,
+   "segments": [
+    [
+     0.0,
+     0.4
+    ],
+    [
+     0.5,
+     0.4
+    ]
+   ],
+   "peakAt": null,
+   "levelDb": -30,
+   "licence": "test fixture (synthetic, not an asset)",
+   "record": null
+  },
+  "spot-car": {
+   "file": "fixture-spot-car.m4a",
+   "seconds": 2.0,
+   "kind": "oneshot",
+   "loop": null,
+   "segments": null,
+   "peakAt": null,
+   "levelDb": -30,
+   "licence": "test fixture (synthetic, not an asset)",
+   "record": null
+  },
+  "spot-birds": {
+   "file": "fixture-spot-birds.m4a",
+   "seconds": 2.6,
+   "kind": "set",
+   "loop": null,
+   "segments": [
+    [
+     0.0,
+     1.2
+    ],
+    [
+     1.3,
+     1.2
+    ]
+   ],
+   "peakAt": null,
+   "levelDb": -34,
+   "licence": "test fixture (synthetic, not an asset)",
+   "record": null
+  }
+ }
+}
