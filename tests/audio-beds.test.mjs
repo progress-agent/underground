@@ -128,3 +128,26 @@ test('ten thousand one-shots leave a bounded history: debug() shows the last 40,
   assert.ok(log.every((e, i) => i === 0 || e.t > log[i - 1].t));
   assert.equal(f.beds.debug().shots, 10000);
 });
+
+// ── finding 10: a one-shot's dry and wet transfers are exactly gain x dry and gain x wet ──
+test('X3 (gain 1, dry 0.3, wet 0.7) and a drip (dry 0.2, wet 0.8, level 0.5): the sends are not multiplied by each other', () => {
+  const f = rig(), S = street({ altM: -110, h: 0, d: 110, D: 100, c: 10 });
+  run(f, S, 3.6);                                   // the reverb is built on approach and the gate is open
+  const dbg = f.beds.debug();
+  assert.ok(dbg.rev, 'the reverb is built');
+  const { events, reverbIn } = f.beds.buses;
+  const newest = () => f.E.sources().filter((s) => !s.loop).at(-1);
+  const near = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-9, `${m}: ${a} vs ${b}`);
+  assert.ok(f.beds.oneShot('x3-chalk', { gain: 1, wet: 0.7, dry: 0.3 }));
+  let s = newest();
+  near(f.transfer(s, events), 0.3, 'X3 dry');
+  near(f.transfer(s, reverbIn), 0.7, 'X3 wet');
+  assert.ok(f.beds.oneShot('u5-drips', { gain: 0.5, wet: 0.8, dry: 0.2, pan: 0.3 }));
+  s = newest();
+  near(f.transfer(s, events), 0.1, 'drip dry (0.5 x 0.2)');
+  near(f.transfer(s, reverbIn), 0.4, 'drip wet (0.5 x 0.8)');
+  // a plain one-shot (dry 1, no wet) is one gain and nothing more; with no reverb built the wet send is not made
+  assert.ok(f.beds.oneShot('x1-down', { gain: 0.6 }));
+  s = newest();
+  near(f.transfer(s, events), 0.6, 'plain one-shot'); near(f.transfer(s, reverbIn), 0, 'no wet');
+});

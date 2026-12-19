@@ -161,17 +161,18 @@ export function createBeds({ E, bank, trains, tap = false }) {
     s.connect(g).connect(p);
     const t = E.ctx.currentTime, len = dur / rate;
     g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(gain * dry, t + 0.004);
-    g.gain.setValueAtTime(gain * dry, Math.max(t + 0.004, t + len - 0.012));
+    g.gain.linearRampToValueAtTime(gain, t + 0.004);
+    g.gain.setValueAtTime(gain, Math.max(t + 0.004, t + len - 0.012));
     g.gain.linearRampToValueAtTime(0, t + len);
-    p.connect(bus);
-    let w = null;
-    if (wet > 0 && rev) { w = E.gain(gain * wet); p.connect(w); w.connect(reverbIn); }
+    // the envelope carries `gain` once; the two sends are then exactly gain x dry (to the bus) and gain x wet (to the reverb)
+    let d = null, w = null;
+    if (dry !== 1) { d = E.gain(dry); p.connect(d); d.connect(bus); } else p.connect(bus);
+    if (wet > 0 && rev) { w = E.gain(wet); p.connect(w); w.connect(reverbIn); }
     E.start(s, 0, off, dur);
     live++; C.shots = (C.shots || 0) + 1; shotLog.push(t, id);
-    s._ugShot = { id, g, p, w };
+    s._ugShot = { id, g, p, d, w };
     sounding.add(s);
-    s.onended = () => { sounding.delete(s); s._ugShot = null; E.free(s, g, p, w); bank.drop(id); live--; };
+    s.onended = () => { sounding.delete(s); s._ugShot = null; E.free(s, g, p, d, w); bank.drop(id); live--; };
     return true;
   }
   function duck(db, holdS, recoverS) {
@@ -340,7 +341,7 @@ export function createBeds({ E, bank, trains, tap = false }) {
     }
     for (const s of sounding) {
       const o = s._ugShot; s.onended = null; s._ugShot = null;
-      E.kill(s); E.free(o.g, o.p, o.w); bank.drop(o.id); live--;
+      E.kill(s); E.free(o.g, o.p, o.d, o.w); bank.drop(o.id); live--;
     }
     sounding.clear();
   }
