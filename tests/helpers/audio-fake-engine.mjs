@@ -41,7 +41,7 @@ export function makeFake({ sounds = {} } = {}) {
   E.kill = (...srcs) => { for (const s of srcs) { if (!s) continue; E.stop(s); E.free(s); } };
   E.boost = () => {};
   E.slew = (param) => ({ param, to(v) { param.value = v; }, jump(v) { param.value = v; } });
-  E.eventsOpen = () => clock.t >= E.unmuteAt + 3;
+  E.eventsOpen = () => E.active() && clock.t >= E.unmuteAt + 3;
   E.mix = mk('mix');
   E.sources = () => all.filter((n) => n.kind === 'source');
   /** Sources started and neither stopped nor freed. */

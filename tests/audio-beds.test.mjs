@@ -151,3 +151,26 @@ test('X3 (gain 1, dry 0.3, wet 0.7) and a drip (dry 0.2, wet 0.8, level 0.5): th
   s = newest();
   near(f.transfer(s, events), 0.6, 'plain one-shot'); near(f.transfer(s, reverbIn), 0, 'no wet');
 });
+
+// ── finding 10 (wA): a muted Pedestrian does no work and plays nothing ──
+import { createModeSfx } from '../src/modes/mode-sfx.js';
+import { surface } from '../src/audio/surface.js';
+test('muted: sfx.body() and sfx.footsteps() skip the underfoot probe and make no node; unmuted they run it again', () => {
+  const f = makeFake({ sounds: fakeSounds({ 'steps-hard': { seconds: 3, segments: [[0, 0.3], [0.5, 0.3], [1, 0.3]] }, 'w-splash': { seconds: 1 } }) });
+  f.E.unmuteAt = 0;
+  const bus = { ctx: f.E.ctx, input: f.E.mix, E: f.E, bank: f.bank, state: street() };
+  const sfx = createModeSfx({ getMasterBus: () => bus });
+  const body = { x: 0, y: 0, z: 0, state: 'ground', board: false, speed: 5, push: 0, pushPhase: 0, phase: 0 };
+  const frames = (n) => { for (let i = 0; i < n; i++) { f.clock.t += 1 / 60; body.x += 0.1; sfx.body(body); sfx.footsteps(5); } };
+  f.clock.t = 10;
+  f.E.activeNow = false;
+  const evals0 = surface.evals, nodes0 = f.E.nodeCount;
+  frames(300);
+  sfx.splash(1); sfx.land(5); sfx.climb();
+  assert.equal(surface.evals, evals0, 'no underfoot evaluation while muted');
+  assert.equal(f.E.sources().length, 0, 'no shot while muted');
+  assert.equal(f.E.nodeCount, nodes0);
+  f.E.activeNow = true;
+  frames(300);
+  assert.ok(surface.evals > evals0 + 5, `the probe runs again once unmuted (${surface.evals - evals0} evaluations)`);
+});

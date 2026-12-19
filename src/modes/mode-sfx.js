@@ -159,6 +159,8 @@ export function createModeSfx({ getMasterBus = () => null } = {}) {
     const ok = playShot(kit, sp.set, { seg: n ? sp.variant : -1, gain: sp.gain * gainMul, rate: sp.rate * rateMul, pan: sp.pan, lpHz: sp.lpHz, delayS });
     if (ok) note(graph, 'steps', sp.set, sp.variant, sp.rate * rateMul, sp.gain * gainMul, sp.pan, cls, delayS);
   }
+  /** The engine is sounding (not muted, hidden or still unlocking): the same test updateAudio makes before it does any work. A bare test bus has no engine and counts as live. */
+  const live = (graph) => { const E = graph.bus.E; return !E || E.active(); };
   const underwater = () => { const st = getMasterBus()?.state; return !!st && st.sub > 0.5; };
 
   return {
@@ -167,6 +169,7 @@ export function createModeSfx({ getMasterBus = () => null } = {}) {
     footsteps(speedMps) {
       const graph = build();
       if (!graph) return;
+      if (!live(graph)) { graph.nextStep = 0; return; }
       const v = Math.max(0, Number(speedMps) || 0);
       const now = graph.ctx.currentTime;
       // never rolling on the board, airborne or swimming (acceptance F2); standing still resets the cadence
@@ -182,6 +185,7 @@ export function createModeSfx({ getMasterBus = () => null } = {}) {
     body(b) {
       const graph = build();
       if (!graph) return;
+      if (!live(graph)) { graph.firstBody = true; graph.travel = 0; graph.nextStep = 0; return; }   // muted, hidden or not yet on: no probe, and the next frame starts clean
       const now = graph.ctx.currentTime;
       const dt = graph.firstBody ? 0 : Math.min(0.25, Math.max(0, now - graph.bodyT));
       graph.bodyT = now;

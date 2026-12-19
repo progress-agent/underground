@@ -239,8 +239,8 @@ export function createEngine({ tap = false, onState = null } = {}) {
   /** Should per-frame work happen at all? Muted, hidden or not yet unmuted costs nothing. */
   E.active = () => !!E.ctx && !E.muted && !E.hidden && E.ctx.state === 'running' && (E.state === 'on');
   E.audible = () => E.active();
-  /** The one event gate: false in the first FIRST_EVENT_S seconds after the last Unmute. Every one-shot player asks it before it makes a node. */
-  E.eventsOpen = () => !!E.ctx && E.ctx.currentTime >= E.unmuteAt + FIRST_EVENT_S;
+  /** The one event gate: false while muted, hidden or not yet on, and in the first FIRST_EVENT_S seconds after the last Unmute. Every one-shot player asks it before it makes a node. */
+  E.eventsOpen = () => E.active() && E.ctx.currentTime >= E.unmuteAt + FIRST_EVENT_S;
   E.dispose = () => {
     clearTimeout(suspendTimer); clearTimeout(silenceTimer); clearTimeout(unlockTimer);
     try { E.ctx?.close(); } catch (_) { /* noop */ }
