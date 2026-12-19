@@ -52,9 +52,9 @@
   "made_by": {
     "repo": null,
     "script": "assets/tools/cut.py",
-    "sha256": "bf9b28fb3b0832b437c48188acbd72691790dbbdc1ff29b23048c2f4200ab470",
+    "sha256": "f076cff86c8ccd963454987e859a56351646a928bb3b173d0f5cc60ddb1f093d",
     "selection": "assets/selection.json",
-    "selection_sha256": "99fae4e6c986e1bd6d02b669de346cb9e136c14af5195dd075c5b22d83b2798a"
+    "selection_sha256": "ea7373a1a6d7ce82cf99dfc558f47edcb7a15f82039368b46c8ed0fb3b4c3926"
   },
   "verdicts": [],
   "used_by": [

@@ -180,7 +180,7 @@
       ],
       "segments": null,
       "peakAt": null,
-      "levelDb": -13.8,
+      "levelDb": -10,
       "licence": "CC0 1.0",
       "record": "records/t1-tunnel-roll.json"
     },
@@ -194,7 +194,7 @@
       ],
       "segments": null,
       "peakAt": null,
-      "levelDb": -15.1,
+      "levelDb": -12,
       "licence": "CC0 1.0",
       "record": "records/t2-open-roll.json"
     },
@@ -205,7 +205,7 @@
       "loop": null,
       "segments": null,
       "peakAt": 0.944,
-      "levelDb": -3,
+      "levelDb": -6.5,
       "licence": "CC0 1.0",
       "record": "records/t3-passby.json"
     },
