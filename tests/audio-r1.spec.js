@@ -1,6 +1,6 @@
 // audio-r1.spec.js: fix round 1 of the Audio sprint (19Dec26s), after the independent check's HOLD. Each test names the finding it closes.
 // Fixtures stand in for the recordings; with the real assets in public/audio, run with UG_REAL_AUDIO=1.
-import { test, expect } from '@playwright/test';
+import { test, expect, devices } from '@playwright/test';
 import { boot, unmute, routeFixtures, sleep, haveRealAssets } from './helpers/audio-fixtures.js';
 import { api } from './player-vehicles-helpers.mjs';
 
@@ -135,3 +135,54 @@ test.describe('finding 4: no one-shot in the first 3 s after Unmute, footsteps i
     await page.close();
   });
 });
+
+// ── finding 9: the train voice ceiling counts the voices that are fading out (acceptance T2: 3 + 1 on a phone, 5 + 1 on a desktop) ──
+const { defaultBrowserType, ...IPHONE } = devices['iPhone 15 Pro Max'];
+for (const [variant, cap] of [['desktop', 6], ['phone', 4]]) {
+  test(`T2 ceiling, ${variant}: ten trains, the nearer group swapped every 0.75 s: never more than ${cap} running train sources (independent spy)`, async ({ browser }) => {
+    const ctx = await browser.newContext(variant === 'phone' ? { ...IPHONE } : { viewport: { width: 1280, height: 800 } });
+    const page = await ctx.newPage();
+    // a source is running from start() until stop() is called (now) or it ends: the page's own bookkeeping is not used
+    await page.addInitScript(() => {
+      window.__live = new Set();
+      const P = AudioBufferSourceNode.prototype, start = P.start, stop = P.stop;
+      P.start = function (...a) { window.__live.add(this); this.addEventListener('ended', () => window.__live.delete(this)); return start.apply(this, a); };
+      P.stop = function (...a) { if (!(a[0] > this.context.currentTime + 0.001)) window.__live.delete(this); return stop.apply(this, a); };
+    });
+    await routeFixtures(page);
+    await bootAudio(page);
+    await page.evaluate(() => { window.__ug.sim.paused = true; window.__ug.audio.drive({ x: 100, y: 20, z: 100, altM: 1.5, chalkDepthM: 200, pedPhase: 0, mode: 'deity', hour: 12, greenery: 0 }); });
+    await unmute(page);
+    await page.waitForFunction(() => window.__ug.audio.tap?.enabled && window.__ug.audio.fade > 0.99, null, { timeout: 12000 });
+    await page.waitForFunction(() => window.__ug.audio.trains?.residentRolls.t2, null, { timeout: 15000 });
+    await sleep(3000);
+    const r = await page.evaluate(async () => {
+      const a = window.__ug.audio, roll = a.parts.bank.entries.get('t2-open-roll').buffer;
+      const ts = Array.from({ length: 10 }, (_, i) => ({ id: 'churn-' + i, kind: 'surface', line: 'northern', tunnel: false, halfLen: 20, x: 100, y: 20, z: i < 5 ? 150 + i * 2 : 300 + i * 2 }));
+      a.parts.trains.setTestTrains(ts, true);
+      const sleepMs = (ms) => new Promise((res) => setTimeout(res, ms));
+      let maxRolls = 0, maxVoices = 0, sampled = 0, voiceMax = 0;
+      const sample = () => {
+        let n = 0; for (const s of window.__live) if (s.buffer === roll) n++;
+        maxRolls = Math.max(maxRolls, n); sampled++;
+        const d = a.trains; voiceMax = Math.max(voiceMax, d.voices.length); maxVoices = Math.max(maxVoices, d.stats.maxVoices);
+      };
+      const iv = setInterval(sample, 20);
+      for (let group = 0; group < 14; group++) {
+        for (let i = 0; i < 10; i++) ts[i].z = ((i < 5) === (group % 2 === 0) ? 150 : 300) + i * 2;
+        for (let n = 0; n < 30; n++) { for (const t of ts) t.x += 0.5; await sleepMs(25); }
+      }
+      clearInterval(iv);
+      const d = a.trains;
+      return { maxRolls, maxVoices, voiceMax, sampled, stats: d.stats, phone: d.phone, cap: d.cap };
+    });
+    console.log(`R1 T2 ${variant}`, JSON.stringify(r));
+    expect(r.phone).toBe(variant === 'phone');
+    expect(r.sampled).toBeGreaterThan(300);
+    expect(r.voiceMax, 'the spy saw voices in use').toBeGreaterThanOrEqual(variant === 'phone' ? 3 : 5);
+    expect(r.maxRolls, 'running train sources, selected plus fading').toBeLessThanOrEqual(cap);
+    expect(r.maxVoices, 'the engine statistic counts the fading ones too').toBeLessThanOrEqual(cap);
+    expect(r.stats.assigns).toBeGreaterThan(10);
+    await ctx.close();
+  });
+}

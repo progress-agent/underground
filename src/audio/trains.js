@@ -312,6 +312,8 @@ export function createTrains() {
       ch.slp.to(c.lp); ch.sp.to(c.pan); ch.sr.to(c.rate);
     }
   }
+  /** Rolling sources alive right now: the slots, the second read and every voice still fading out. */
+  const sourcesNow = () => { let n = dying.length + (second ? 1 : 0); for (let s = 0; s < MAX_SLOTS; s++) if (chains[s]) n++; return n; };
   const hasChainFor = (key) => { for (let s = 0; s < MAX_SLOTS; s++) if (chains[s] && chains[s].key === key) return true; return false; };
   const candOf = (key) => { for (let j = 0; j < nC; j++) if (cands[j].key === key) return cands[j]; return null; };
 
@@ -366,6 +368,8 @@ export function createTrains() {
     const rollReady = !!bank.entries.get(rollId)?.buffer;
     readTunnelPass(PED);
     stats.ticks++;
+    // voices whose fade is over go first: a fading voice is still a source, and the budget below counts it
+    for (let i = dying.length - 1; i >= 0; i--) if (now >= dying[i].dyingAt) { freeChain(dying[i]); dying[i] = dying[dying.length - 1]; dying.pop(); }
 
     if (!rollReady || !fleetOpts) {
       // nothing recorded to play yet: no candidates, every voice fades
@@ -411,7 +415,10 @@ export function createTrains() {
     }
 
     // voices: by predicted loudness, 3 dB stealing hysteresis
-    const cap = Math.max(1, (w4 > 0.5 ? 2 : (phone ? 3 : 5)) - (through.active ? 1 : 0));
+    const base = w4 > 0.5 ? 2 : (phone ? 3 : 5), cap = Math.max(1, base - (through.active ? 1 : 0));
+    // s5 / acceptance T2: the ceiling is on running sources (phone 3 + 1, desktop 5 + 1), and a voice that is fading out is one. The +1 is the
+    // room a steal or the through pair's second read needs, so a voice given up this tick holds its place until its fade is over.
+    const budget = base + 1;
     selector.step(candKeys, candP, nC, cap);
     for (let r = 0; r < selector.relCount; r++) {
       const s = selector.relSlot[r];
@@ -419,6 +426,7 @@ export function createTrains() {
     }
     for (let a = 0; a < selector.asgCount; a++) {
       const s = selector.asgSlot[a], c = cands[selector.asgCand[a]];
+      if (sourcesNow() >= budget) { selector.keys[s] = -1; continue; }   // no room while others fade: the same train is offered again next tick
       const ch = makeChain(c, rollId, false);
       if (ch) { chains[s] = ch; stats.assigns++; if (selector.relCount) stats.steals++; }
       else { selector.keys[s] = -1; }                                // not decoded after all: try again next tick
@@ -447,7 +455,7 @@ export function createTrains() {
     if (through.active) {
       const c = candOf(through.key);
       if (c) {
-        if (!second && hasChainFor(through.key)) second = makeChain(c, rollId, true);
+        if (!second && hasChainFor(through.key) && sourcesNow() < budget) second = makeChain(c, rollId, true);
         if (second) { second.cand = c; drive(second, c, true); }
       }
     }
@@ -458,8 +466,9 @@ export function createTrains() {
     trimDb = TL.trimDbFor(famDb);
     trimSlew.to(dbToLin(trimDb));
     predDb = TL.familyLevelDb(famDb, trimDb, t3.chain && now < t3.endAt ? t3.db : -120);
-    stats.maxVoices = Math.max(stats.maxVoices, nv + (second ? 1 : 0));
-    stats.maxChains = Math.max(stats.maxChains, nv + (second ? 1 : 0) + (t3.chain ? 1 : 0));
+    const sources = nv + (second ? 1 : 0) + dying.length;      // every rolling source: sounding, the second read, and those fading out
+    stats.maxVoices = Math.max(stats.maxVoices, sources);
+    stats.maxChains = Math.max(stats.maxChains, sources + (t3.chain ? 1 : 0));
 
     // the hooks the beds read
     approachS = Infinity;
@@ -472,8 +481,6 @@ export function createTrains() {
       const part = predDb > -18 ? Math.min(4, (predDb + 18) * 0.5 + 1) : 0;     // the beds' own duck under a loud train is part of the 6 dB, not on top
       duckDb = TL.THROUGH_DUCK_DB + part;
     } else duckDb = 0;
-    // free the voices that have faded out
-    for (let i = dying.length - 1; i >= 0; i--) if (now >= dying[i].dyingAt) { freeChain(dying[i]); dying[i] = dying[dying.length - 1]; dying.pop(); }
   }
 
   function update(S, dt) {
