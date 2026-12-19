@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createBeds } from '../src/audio/beds.js';
+import { playShot } from '../src/audio/voices.js';
 import { carGap, birdGap, dripGap, mulberry32 } from '../src/audio/curves.js';
 import { makeFake, fakeSounds } from './helpers/audio-fake-engine.mjs';
 
@@ -85,7 +86,7 @@ test('nothing but the rumble fires in the first 3 s after Unmute (spots, drips)'
 // ── finding 3: a mute takes down every source (beds.stopAll) ──
 test('stopAll stops the chalk rumble and any one-shot still ringing: no source left running, no buffer reference held', () => {
   const f = rig(), S = street({ altM: -110, h: 0, d: 110, D: 100, c: 10 });
-  run(f, S, 2.5);
+  run(f, S, 3.6);
   assert.equal(f.beds.debug().rumbles, 1, 'the chalk rumble began');
   assert.ok(f.beds.oneShot('x3-chalk', { gain: 1 }));
   const before = f.E.running().length;
@@ -97,4 +98,22 @@ test('stopAll stops the chalk rumble and any one-shot still ringing: no source l
   // a later Unmute may start a rumble again
   run(f, S, 9);
   assert.equal(f.beds.debug().rumbles, 2);
+});
+
+// ── finding 4: one event gate in the shared players ──
+test('the shared players refuse every one-shot in the first 3 s after Unmute, and play it after', () => {
+  const f = rig();
+  const kit = { E: f.E, bank: f.bank, out: f.E.mix, shots: 0 };
+  f.E.unmuteAt = 10; f.clock.t = 12.9;
+  const nBefore = f.E.sources().length;
+  assert.equal(playShot(kit, 'x1-down', {}), false, 'a mode shot (footstep, board, water) at +2.9 s');
+  assert.equal(f.beds.oneShot('x1-down', { gain: 1 }), false, 'a crossing or spot at +2.9 s');
+  assert.equal(f.E.sources().length, nBefore, 'no source was made');
+  assert.equal(f.bank.drops, 0);
+  f.clock.t = 13.01;
+  assert.equal(playShot(kit, 'x1-down', {}), true, 'a mode shot at +3.01 s');
+  assert.equal(f.beds.oneShot('x1-down', { gain: 1 }), true, 'a crossing at +3.01 s');
+  // a second Unmute closes the gate again
+  f.E.unmuteAt = 20; f.clock.t = 21;
+  assert.equal(playShot(kit, 'x1-down', {}), false);
 });

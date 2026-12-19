@@ -90,10 +90,11 @@ export class LoopVoice {
 /**
  * Play one segment of `id` now (or `delayS` later). Returns false when the sound is not decoded. The file is mastered at the
  * design's level, so gain 1 is that level; `lpHz` > 0 adds a low-pass. 4 ms in and 12 ms out keep the cut edges from clicking.
- * Shots counted in kit.shots (dev: the test reads kit.log).
+ * Shots counted in kit.shots (dev: the test reads kit.log). Returns false, and plays nothing, in the first 3 s after Unmute.
  */
 export function playShot(kit, id, { seg = -1, gain = 1, rate = 1, pan = 0, lpHz = 0, delayS = 0, tag = '' } = {}) {
   const { E, bank, out } = kit;
+  if (!E.eventsOpen()) return false;   // the event gate (acceptance Q2): footsteps, the board, the water events and every other shot wait out the first 3 s
   const buf = bank.acquire(id);
   if (!buf) return false;
   const meta = bank.meta(id) || {};

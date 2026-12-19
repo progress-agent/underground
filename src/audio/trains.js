@@ -324,6 +324,7 @@ export function createTrains() {
     E.stop(ch.src, t + 0.06);
   }
   function fireT3(now, gain, pan0, pan1, offsetS, why, key) {
+    if (!E.eventsOpen()) return false;                       // the event gate: the pass-by is a one-shot like any other (acceptance Q2)
     if (!bank.entries.get(PASS)?.buffer) return false;
     const buf = bank.acquire(PASS);
     if (!buf) return false;

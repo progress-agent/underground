@@ -14,13 +14,12 @@
 import {
   clamp, dbToLin, eqIn, eqOut, smooth, altitudeWeights, surfaceGroup, earthParams, chalkIn, chalkOutOfEarth, earthReverbSend,
   river, leanPans, isNight, birdsAllowed, mulberry32, carGap, birdGap, dripGap, dripLevel, speedDb, rumbleParams,
-  CrossingTrigger, ReverbGate, rt60For, residency,
+  CrossingTrigger, ReverbGate, rt60For, residency, FIRST_EVENT_S,
 } from './curves.js';
 import { buildChalkReverb, REVERB_NODE_COUNT } from './reverb.js';
 
 const TICK_S = 1 / 30;           // beds are driven at 30 Hz; crossings are checked every frame
 const START_EPS = 0.002, STOP_EPS = 0.0003, QUIET_S = 2;
-const FIRST_EVENT_S = 3;         // no one-shot, spot or scheduled rumble in the first 3 s after Unmute (design s2)
 const FIRST_RUMBLE_S = 1.0;      // except the chalk's rumble at 1.0 s
 export const RUMBLE_SEND = 0.25;  // tuned by ear against the real T1 (design s13); the wet level is calibrated here
 export const NIGHT_DB = -4, NIGHT_LP_HZ = 6000, PARK_DB = -6;
@@ -148,6 +147,7 @@ export function createBeds({ E, bank, trains, tap = false }) {
   let live = 0;
   const sounding = new Set();   // one-shot sources still sounding: a mute takes them down with everything else
   function oneShot(id, { gain = 1, rate = 1, pan = 0, seg = -1, bus = events, wet = 0, dry = 1 } = {}) {
+    if (!E.eventsOpen()) return false;   // the event gate (acceptance Q2): crossings and spots alike wait out the first 3 s after Unmute
     const buf = bank.acquire(id);
     if (!buf) return false;
     const meta = bank.meta(id) || {};

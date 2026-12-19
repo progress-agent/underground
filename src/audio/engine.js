@@ -10,7 +10,7 @@
 // click handler (so it is a user gesture on Safari and Chrome both). Mute, volume and the hidden tab are three separate
 // pieces of intent: the setters never overwrite each other (the old engine's hidden-tab volume bug).
 
-import { UNMUTE_S, UNMUTE_FILTER_FROM_HZ, unmuteGain, DEFAULT_VOLUME, clamp } from './curves.js';
+import { UNMUTE_S, UNMUTE_FILTER_FROM_HZ, FIRST_EVENT_S, unmuteGain, DEFAULT_VOLUME, clamp } from './curves.js';
 
 export const MUTE_FADE_S = 0.4;
 export const HIDE_FADE_S = 0.2;
@@ -239,6 +239,8 @@ export function createEngine({ tap = false, onState = null } = {}) {
   /** Should per-frame work happen at all? Muted, hidden or not yet unmuted costs nothing. */
   E.active = () => !!E.ctx && !E.muted && !E.hidden && E.ctx.state === 'running' && (E.state === 'on');
   E.audible = () => E.active();
+  /** The one event gate: false in the first FIRST_EVENT_S seconds after the last Unmute. Every one-shot player asks it before it makes a node. */
+  E.eventsOpen = () => !!E.ctx && E.ctx.currentTime >= E.unmuteAt + FIRST_EVENT_S;
   E.dispose = () => {
     clearTimeout(suspendTimer); clearTimeout(silenceTimer); clearTimeout(unlockTimer);
     try { E.ctx?.close(); } catch (_) { /* noop */ }

@@ -2,6 +2,7 @@
 // Fixtures stand in for the recordings; with the real assets in public/audio, run with UG_REAL_AUDIO=1.
 import { test, expect } from '@playwright/test';
 import { boot, unmute, routeFixtures, sleep, haveRealAssets } from './helpers/audio-fixtures.js';
+import { api } from './player-vehicles-helpers.mjs';
 
 const REAL = !!process.env.UG_REAL_AUDIO && haveRealAssets();
 const bootAudio = (page) => (REAL ? boot(page, '/?skipintro=1') : boot(page));
@@ -98,5 +99,39 @@ test.describe('finding 2: the scheduled spots and drips fire, inside the design 
     const [t] = await shotsOf(page, 'u5-drips');
     console.log('R1 first drip at Unmute +', (t - u0).toFixed(2));
     expect(t - u0).toBeGreaterThanOrEqual(3 + 12 - 1); expect(t - u0).toBeLessThanOrEqual(3 + 40 + 2);
+  });
+});
+
+test.describe('finding 4: no one-shot in the first 3 s after Unmute, footsteps included (acceptance Q2)', () => {
+  test.skip(!haveRealAssets(), 'the footsteps are recordings: they need public/audio');
+  test('walk, mute, Unmute while still walking: the first step is at least 3 s after Unmute', async ({ browser }) => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const h = api(page);
+    await h.boot('/?fast=1&buildings=baked&outlines=0');
+    await page.waitForFunction(() => window.__ug.modes.ctx.tubeRoutes?.size > 11, null, { timeout: 180000 });
+    await h.activatePedestrian();
+    await page.evaluate(() => { document.getElementById('hudDetails').open = true; });
+    await page.locator('#audioMute').click();
+    await page.waitForFunction(() => window.__ug.audio.ctxState === 'running' && window.__ug.audio.fade > 0.99, null, { timeout: 15000 });
+    await page.waitForFunction(() => window.__ug.audio.ledger?.fetched > 20, null, { timeout: 20000 });
+    await h.ev(() => window.__ug.modes.registry.get('pedestrian').place(164.9, -2507.9, { yaw: 0 }));
+    await h.wait(3000);
+    await h.keysDown('w');
+    await page.waitForFunction(() => window.__ug.modes.sfx.debug().counts.steps >= 4, null, { timeout: 20000 });
+    const steps = () => page.evaluate(() => window.__ug.modes.sfx.debug().log.filter((e) => e.kind === 'steps').map((e) => e.t));
+    // a quick mute and Unmute (the buffers are still held, which is how the old build stepped at +0.1 s), then a full one (decoded again)
+    for (const pauseMs of [200, 1500]) {
+      await page.locator('#audioMute').click();
+      await sleep(pauseMs);
+      await page.locator('#audioMute').click();
+      const u0 = await page.evaluate(() => window.__ug.audio.unmuteAt);
+      await sleep(7000);
+      const ts = (await steps()).filter((t) => t >= u0);
+      console.log(`R1 steps after an Unmute (mute ${pauseMs} ms): first at +${ts.length ? (ts[0] - u0).toFixed(3) : 'none'} s, ${ts.length} steps in 7 s`);
+      expect(ts.length, 'the walker steps once the 3 s are over').toBeGreaterThan(2);
+      expect(ts[0] - u0, 'no step in the first 3 s').toBeGreaterThanOrEqual(3);
+    }
+    await h.releaseKeys();
+    await page.close();
   });
 });

@@ -23,6 +23,8 @@ export const DEFAULT_VOLUME = 0.6; // the HUD slider's default: levels in the de
 // ── Design s2: the Unmute curve ────────────────────────────────────────────
 export const UNMUTE_S = 2.5;
 export const UNMUTE_FILTER_FROM_HZ = 800;
+/** No one-shot, spot or scheduled event in the first 3 s after Unmute (design s2; acceptance Q2). The chalk's 1.0 s rumble is the one exception. */
+export const FIRST_EVENT_S = 3;
 /** Master gain at t seconds after Unmute: (t / 2.5 s) squared, full at 2.5 s. */
 export const unmuteGain = (t) => { const k = clamp(t / UNMUTE_S, 0, 1); return k * k; };
 /** Fill a Float32Array (length n) with the Unmute curve for setValueCurveAtTime. */
