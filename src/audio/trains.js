@@ -91,6 +91,7 @@ const isShown = (o) => { for (; o; o = o.parent) if (o.visible === false) return
 
 export function createTrains() {
   let E = null, bank = null, buses = null;
+  let trainBus = null, trimSlew = null;                    // s5a: the one gain node every dry train output goes through
   let fleetOpts = null;
   let phone = false;
   const rand = mulberry32(0x7A1D5);
@@ -120,7 +121,9 @@ export function createTrains() {
   // hook values
   let predDb = -120, approachS = Infinity, duckDb = 0, suctionUntil = -1, lastChalkVoice = -1;
   const through = { active: false, key: -1, since: 0, medium: false, perp: 0 };
-  const t3 = { chain: null, endAt: 0, db: -120, log: [] };
+  const t3 = { chain: null, endAt: 0, startAt: -1e9, db: -120, log: [] };
+  const famP = new Float64Array(MAX_SLOTS);                // s5a: the sounding voices' predicted levels, this tick
+  let famN = 0, famDb = -120, trimDb = 0;
   const fired = { key: new Int32Array(4).fill(-1), at: new Float64Array(4).fill(-1e9), n: 0 };
   const stats = { ticks: 0, steals: 0, assigns: 0, releases: 0, t3: 0, candidates: 0, maxVoices: 0, maxChains: 0 };
 
@@ -264,7 +267,7 @@ export function createTrains() {
     const hp = ty.hpHz > 0 ? E.filter('highpass', ty.hpHz, 0.7) : null;
     const lp = E.filter('lowpass', c.lp, 0.5), g = E.gain(0), pan = E.pan(isSecond ? TL.THROUGH_PAN : c.pan), wet = E.gain(0);
     src.connect(hp || lp); if (hp) hp.connect(lp);
-    lp.connect(g); g.connect(pan); pan.connect(buses.events);
+    lp.connect(g); g.connect(pan); pan.connect(trainBus);
     lp.connect(wet); wet.connect(buses.reverbIn);
     E.start(src, 0, isSecond ? ls + (le - ls) / 2 : ls + rand() * (le - ls));
     liveRoll[id]++;
@@ -291,6 +294,7 @@ export function createTrains() {
     dying.length = 0;
     if (t3.chain) { killT3(); }
     through.active = false; through.key = -1; predDb = -120; approachS = Infinity; duckDb = 0; trackers[0].reset(); trackers[1].reset();
+    famN = 0; famDb = -120; trimDb = 0; if (trimSlew && E?.ctx) trimSlew.jump(1);
     nC = 0; setRecordedTrainsLive(false);
   }
 
@@ -325,19 +329,21 @@ export function createTrains() {
     if (!buf) return false;
     killT3();
     const src = E.source(buf), g = E.gain(0), pan = E.pan(pan0);
-    src.connect(g); g.connect(pan); pan.connect(buses.events);
+    src.connect(g); g.connect(pan); pan.connect(trainBus);
     const t = E.ctx.currentTime;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.006);
     if (pan1 !== pan0) { pan.pan.setValueAtTime(pan0, t); pan.pan.linearRampToValueAtTime(pan1, t + TL.T3_PAN_S); }
     const meta = bank.meta(PASS) || {}, dur = Math.max(0.1, (meta.seconds || buf.duration) - offsetS);
     E.start(src, 0, offsetS);
     const ch = { src, g, pan };
-    t3.chain = ch; t3.endAt = now + dur;
+    t3.chain = ch; t3.endAt = now + dur; t3.startAt = now;
     t3.db = TL.LEVEL_THROUGH_DB + 20 * Math.log10(Math.max(gain, 1e-3)) * 1;
     stats.t3++; if (t3.log.length < 40) t3.log.push({ at: now, why, key, gain, offset: offsetS });
     src.onended = () => { E.free(src, g, pan); bank.drop(PASS); if (t3.chain === ch) t3.chain = null; };
     return true;
   }
+  /** s5a item 4: one pass-by at a time; a near or tail pass-by waits out the one that is playing (a nose pass-by may cut it). */
+  const t3Held = (why, now) => TL.passByHeld(why, !!t3.chain && now < t3.endAt, now - t3.startAt);
   const recentlyFired = (key, now) => { for (let i = 0; i < 4; i++) if (fired.key[i] === key && now - fired.at[i] < 6) return true; return false; };
   const markFired = (key, now) => { fired.key[fired.n & 3] = key; fired.at[fired.n & 3] = now; fired.n++; };
   /** T3 is a recording of a pass in one medium: open air with open air, or a bore with a bore. */
@@ -377,7 +383,7 @@ export function createTrains() {
     }
     if (through.active && (!inC || inC.key !== through.key)) {
       // the tail has passed: T3 again from 0.5 s in, 4 dB lower; the suction in a tunnel
-      if (through.medium) fireT3(now, dbToLin(TL.T3_TAIL_DB), 0, 0, TL.T3_TAIL_START_S, 'tail', through.key);
+      if (through.medium && !t3Held('tail', now)) fireT3(now, dbToLin(TL.T3_TAIL_DB), 0, 0, TL.T3_TAIL_START_S, 'tail', through.key);
       if (ped) suctionUntil = now + TL.SUCTION_S;
       through.active = false;
       if (second) { retire(second, now); second = null; }
@@ -398,7 +404,7 @@ export function createTrains() {
       if (thr) fireT3(now, 1, 0, 0, 0, 'nose', c.key);
       else {
         const q = clamp((c.vx * Rx + c.vz * Rz) / Math.max(c.speed, 1e-3), -1, 1);
-        fireT3(now, TL.passGain(c.rho), -0.9 * q, 0.9 * q, 0, 'near', c.key);
+        if (!t3Held('near', now)) fireT3(now, TL.passGain(c.rho), -0.9 * q, 0.9 * q, 0, 'near', c.key);
       }
       markFired(c.key, now);
     }
@@ -421,7 +427,8 @@ export function createTrains() {
       const ch = chains[s];
       if (ch && ch.id !== rollId) { retire(ch, now); chains[s] = null; selector.keys[s] = -1; }
     }
-    let maxP = -120, chalkHeard = false, nv = 0;
+    let chalkHeard = false, nv = 0;
+    famN = 0;
     for (let s = 0; s < MAX_SLOTS; s++) {
       const ch = chains[s];
       if (!ch) continue;
@@ -431,8 +438,8 @@ export function createTrains() {
       const inside = through.active && through.key === ch.key;
       drive(ch, c, inside);
       nv++;
-      const p = inside ? TL.LEVEL_THROUGH_DB + TL.lpPenaltyDb(TL.THROUGH_LP_HZ) : c.p;
-      if (p > maxP) maxP = p;
+      const p = inside ? TL.THROUGH_FAMILY_DB + TL.TYPE[c.typeKey].db : c.p;   // the through pair counts once
+      famP[famN++] = p;
       if (w4 > 0.5 && p > -60 && ch.target + ch.targetWet > 1e-3) chalkHeard = true;   // audibly, not a train fading out at a stop
     }
     // the second read of the inside state
@@ -445,8 +452,11 @@ export function createTrains() {
     }
     if (second && second.id !== rollId) { retire(second, now); second = null; }
     if (chalkHeard) lastChalkVoice = now;
-    predDb = maxP;
-    if (t3.chain && now < t3.endAt && t3.db > predDb) predDb = t3.db;
+    // s5a: one ceiling for the family. The trim is common to every train voice (and rides on the pass-by, which is not counted).
+    famDb = TL.powerSumDb(famP, famN);
+    trimDb = TL.trimDbFor(famDb);
+    trimSlew.to(dbToLin(trimDb));
+    predDb = TL.familyLevelDb(famDb, trimDb, t3.chain && now < t3.endAt ? t3.db : -120);
     stats.maxVoices = Math.max(stats.maxVoices, nv + (second ? 1 : 0));
     stats.maxChains = Math.max(stats.maxChains, nv + (second ? 1 : 0) + (t3.chain ? 1 : 0));
 
@@ -476,6 +486,8 @@ export function createTrains() {
   const api = {
     attach(a) {
       E = a.E; bank = a.bank; buses = a.buses;
+      trainBus = E.gain(1); trainBus.connect(buses.events);
+      trimSlew = E.slew(trainBus.gain, GAIN_TAU, 1e-5);
       phone = isTouchDevice();
       a.addResidencyRule((S, wanted) => {
         // One roll resident (E's residency already gives T2 above ground under 300 m and T1 below, with T1 pre-decoded at the
@@ -491,7 +503,7 @@ export function createTrains() {
     setTestTrains(list, only = false) { testTrains = list; testOnly = !!(list && only); if (!list) trackers[2].reset(); },
     update,
     stopAll,
-    dispose() { stopAll(); E = bank = buses = null; },
+    dispose() { stopAll(); if (E && trainBus) E.free(trainBus); trainBus = trimSlew = null; E = bank = buses = null; },
     chalkVoiceAgeS(now) { return lastChalkVoice < 0 ? Infinity : Math.max(0, now - lastChalkVoice); },
     predictedLevelDb() { return predDb; },
     bedDuckDb() { return duckDb; },
@@ -515,7 +527,8 @@ export function createTrains() {
       return {
         voices, secondRead: !!second, t3: { playing: !!t3.chain, log: t3.log.slice(-20), count: stats.t3 },
         through: { ...through }, candidates, roll: rollId, rollBelow, phone, cap: Math.max(1, (w4 > 0.5 ? 2 : (phone ? 3 : 5)) - (through.active ? 1 : 0)),
-        hooks: { predictedDb: predDb, bedDuckDb: duckDb, approachS, suctionDb: api.tunnelSuctionDb(), chalkAge: api.chalkVoiceAgeS(E?.ctx?.currentTime ?? 0) },
+        trim: { db: trimDb, familyDb: famDb, sounding: famN, gain: trainBus ? trainBus.gain.value : 1, ceilDb: TL.TRAIN_CEIL_DB },
+        hooks: { predictedDb: predDb, trimDb, bedDuckDb: duckDb, approachS, suctionDb: api.tunnelSuctionDb(), chalkAge: api.chalkVoiceAgeS(E?.ctx?.currentTime ?? 0) },
         listener: { x: Lx, y: Ly, z: Lz, u: uBlend, w4, ped },
         stats: { ...stats }, dying: dying.length, ped: { ...PED },
         residentRolls: { t1: !!bank?.entries.get(ROLL_BELOW)?.buffer, t2: !!bank?.entries.get(ROLL_ABOVE)?.buffer },

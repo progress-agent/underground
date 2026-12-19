@@ -220,3 +220,76 @@ test('selection: never more voices than the cap (phone 3, desktop 5) however man
     assert.equal(sel.active, cap);
   }
 });
+
+// ── s5a: one ceiling for the train family ──
+const famRow = (ps) => { const a = Float64Array.from(ps); const S = TL.powerSumDb(a, a.length); return { S, trim: TL.trimDbFor(S) }; };
+
+test('s5a constants: ceiling -10, through family -12, pass-by hold 1.4 s', () => {
+  assert.equal(TL.TRAIN_CEIL_DB, -10);
+  assert.equal(TL.THROUGH_FAMILY_DB, -12);
+  assert.equal(TL.T3_HOLD_S, 1.4);
+});
+
+test('s5a power sum: no voice is -120, one voice is itself, two equal voices add 3.01 dB', () => {
+  assert.equal(TL.powerSumDb(new Float64Array(8), 0), -120);
+  near(TL.powerSumDb(Float64Array.of(-17), 1), -17, 1e-9);
+  near(TL.powerSumDb(Float64Array.of(-10, -10), 2), -6.99, 0.01);
+  // entries past n are not counted
+  near(TL.powerSumDb(Float64Array.of(-10, 0, 0), 1), -10, 1e-9);
+});
+
+test('s5a table: S and trim for each sounding set in the ruling', () => {
+  const rows = [
+    [[-10], -10, 0],
+    [[-10, -10], -7.0, -3.0],
+    [[-10, -9], -6.5, -3.5],
+    [[TL.THROUGH_FAMILY_DB + TL.TYPE.tube.db, -9], -7.2, -2.8],       // through the viewer, Overground at 6 m: -12 and -9
+    [[-10, -10, -9], -4.8, -5.2],
+    [[-10, -20.5], -9.6, -0.4],
+  ];
+  for (const [ps, S, trim] of rows) { const r = famRow(ps); near(r.S, S, 0.1, `S ${ps}`); near(r.trim, trim, 0.1, `trim ${ps}`); }
+});
+
+test('s5a: the trim brings the family to the ceiling exactly when over it, and is zero at or under it', () => {
+  for (const ps of [[-10, -10], [-10, -9], [-10, -10, -9], [-4], [-3, -3, -3]]) {
+    const r = famRow(ps); near(r.S + r.trim, TL.TRAIN_CEIL_DB, 1e-9, `${ps}`);
+  }
+  for (const ps of [[-10], [-12], [-14, -14], [-120]]) { assert.equal(famRow(ps).trim, 0, `${ps}`); }
+  assert.equal(TL.trimDbFor(-120), 0);
+  // the one fallback: -11
+  near(TL.trimDbFor(-7, -11), -4, 1e-9);
+});
+
+test('s5a: the trim keeps every train its place in the balance (a common dB)', () => {
+  const ps = [-10, -13, -9]; const r = famRow(ps);
+  const after = ps.map((p) => p + r.trim);
+  near(after[0] - after[1], 3, 1e-9); near(after[2] - after[0], 1, 1e-9);
+});
+
+test('s5a hook level: the family after the trim, never over the ceiling from the rolls; a playing pass-by rides on it', () => {
+  const r = famRow([-10, -10]);
+  near(TL.familyLevelDb(r.S, r.trim, -120), -10, 1e-9);
+  assert.equal(TL.familyLevelDb(-120, 0, -120), -120);
+  near(TL.familyLevelDb(-10, 0, -10), -10, 1e-9);
+  // a pass-by louder than the family shows through, trimmed with it
+  near(TL.familyLevelDb(r.S, r.trim, -4), -4 + r.trim, 1e-9);
+  // the lone through state now reads -12 where it read -16.2
+  near(TL.familyLevelDb(TL.THROUGH_FAMILY_DB, 0, -120), -12, 1e-9);
+});
+
+test('s5a pass-by hold: near and tail wait out a pass-by younger than 1.4 s; nose and late-nose never wait', () => {
+  for (const why of ['near', 'tail']) {
+    assert.equal(TL.passByHeld(why, true, 0.2), true, why);
+    assert.equal(TL.passByHeld(why, true, 1.39), true, why);
+    assert.equal(TL.passByHeld(why, true, 1.4), false, why);
+    assert.equal(TL.passByHeld(why, false, 0.2), false, why);
+  }
+  for (const why of ['nose', 'late-nose']) assert.equal(TL.passByHeld(why, true, 0.2), false, why);
+});
+
+test('s5a make-up gain reads the index: design level minus levelDb, 1 when the master meets it (s5b)', () => {
+  near(TL.makeupGain(TL.LEVEL_T2_DB, -12), 1, 1e-12);
+  near(TL.makeupGain(TL.LEVEL_T1_DB, -10), 1, 1e-12);
+  near(db(TL.makeupGain(-12, -15.1)), 3.1, 1e-9);     // an older master still gets its make-up
+  assert.equal(TL.makeupGain(-12, undefined), 1);
+});

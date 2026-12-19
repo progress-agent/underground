@@ -263,6 +263,74 @@ test.describe('trains, desktop', () => {
     expect(r.peak).toBeLessThanOrEqual(-1);
     expect(r.red).toBeLessThanOrEqual(6);
   });
+
+  // ── L5 on the real recordings: the train family's one ceiling (s5a) over the s5b masters ──
+  // Listener at rest in the open, every train at 20 m/s on a straight path along x. For each case: the limiter's peak gain reduction
+  // (polled every 20 ms), the output true peak (4x oversampled, over the whole run) and the family trim. Bound: 6 dB and -1 dBFS.
+  const V = 20, HL_S = 60, HL_O = 51;
+  /** A train as the harness wants it, its centre `tC` seconds from the listener's x (negative: not yet arrived), z metres to the side. */
+  const trainAt = (id, kind, halfLen, side, dir, tC) => ({ id, kind, line: kind === 'overground' ? 'windrush' : 'northern', tunnel: false, halfLen, pos: [L.x - dir * V * tC, L.y, L.z + side], vel: [dir * V, 0, 0] });
+  async function measureCase(name, trains, ms) {
+    await page.evaluate(() => {
+      window.__m = { red: 0, trimMin: 0, trimMax: -999, redAt: 0, n: 0, t3: 0, startT: window.__ug.audio.now };
+      window.__mIv = setInterval(() => {
+        const a = window.__ug.audio, m = window.__m, r = -a.reduction;
+        if (a.now - m.startT > 1.0 && r > m.red) { m.red = r; m.redAt = a.now - m.startT; }
+        m.n++;
+        if (m.n % 5 === 0) { const d = a.trains; if (d) { m.trimMin = Math.min(m.trimMin, d.trim.db); m.trimMax = Math.max(m.trimMax, d.trim.db); m.t3 = d.t3.count; } }
+      }, 20);
+    });
+    await startScene(page, { listener: { ...L, altM: 1.5, y: 20, mode: 'deity', pedPhase: 0, chalkDepthM: 200 }, trains, follow: -1 });
+    await sleep(ms);
+    const r = await page.evaluate((ms) => {
+      clearInterval(window.__mIv);
+      const t = window.__ug.audio.tap, w = t.window(ms / 1000 - 0.5, 0), sr = t.sampleRate();
+      let mx = 0; for (let i = 0; i < w.length; i++) { const a = Math.abs(w[i]); if (a > mx) mx = a; }
+      // true peak: 4x oversample with a 48-tap Hann-windowed sinc around every sample within 3 dB of the maximum
+      let tp = mx;
+      const N = 24;
+      for (let i = N; i < w.length - N; i++) {
+        if (Math.abs(w[i]) < mx * 0.708) continue;
+        for (let ph = 1; ph < 4; ph++) {
+          const f = ph / 4; let acc = 0;
+          for (let k = -N + 1; k <= N; k++) { const x = k - f, sinc = Math.sin(Math.PI * x) / (Math.PI * x), win = 0.5 + 0.5 * Math.cos(Math.PI * x / N); acc += w[i + k] * sinc * win; }
+          if (Math.abs(acc) > tp) tp = Math.abs(acc);
+        }
+      }
+      const m = window.__m;
+      return { reductionDb: m.red, reductionAtS: m.redAt, sampleRate: sr, samplePeakDbfs: 20 * Math.log10(Math.max(mx, 1e-9)), truePeakDbfs: 20 * Math.log10(Math.max(tp, 1e-9)), trimMinDb: m.trimMin, trimMaxDb: m.trimMax, t3Count: m.t3, ceilDb: window.__ug.audio.trains.trim.ceilDb };
+    }, ms);
+    await stopScene(page);
+    const row = { name, ...r };
+    console.log('L5 measure', JSON.stringify(row));
+    if (process.env.UG_L5_LOG) (await import('node:fs')).appendFileSync(process.env.UG_L5_LOG, JSON.stringify(row) + '\n');
+    await sleep(2500);
+    return row;
+  }
+  const bounds = (r) => { expect(r.reductionDb, `${r.name} limiter reduction`).toBeLessThanOrEqual(6); expect(r.truePeakDbfs, `${r.name} true peak`).toBeLessThanOrEqual(-1); };
+
+  test('L5 (a) one train passing at 5 m in the open: limiter at most 6 dB, true peak at most -1 dBFS, the family trim stays 0', async () => {
+    test.skip(!REAL, 'level figures need the real masters (UG_REAL_AUDIO=1)');
+    const r = await measureCase('a: one surface train at 5 m', [trainAt('test-a1', 'surface', HL_S, 5, 1, 5.5)], 13000);
+    bounds(r);
+    expect(r.trimMinDb, 'a lone surface train is never trimmed').toBeGreaterThan(-0.05);
+    expect(r.t3Count).toBeGreaterThanOrEqual(1);
+  });
+
+  test('L5 (b) two trains passing within 10 m together: surface at 5 m, Overground at 8 m, opposite ways, centres together', async () => {
+    test.skip(!REAL, 'level figures need the real masters (UG_REAL_AUDIO=1)');
+    const r = await measureCase('b: surface 5 m + Overground 8 m, centres together', [trainAt('test-b1', 'surface', HL_S, 5, 1, 5.5), trainAt('test-b2', 'overground', HL_O, -8, -1, 5.5)], 13000);
+    bounds(r);
+    expect(r.trimMinDb, 'two coincident trains are trimmed to the ceiling').toBeLessThan(-0.5);
+  });
+
+  test('L5 (c) the through-viewer pass: a surface train 0.5 m to the side and an Overground at 6 m, noses 1 s apart', async () => {
+    test.skip(!REAL, 'level figures need the real masters (UG_REAL_AUDIO=1)');
+    // nose = centre arrives at half a length before the listener: the surface train's nose at 5 s, the Overground's at 6 s
+    const r = await measureCase('c: through the viewer (0.5 m) + Overground 6 m', [trainAt('test-c1', 'surface', HL_S, 0.5, 1, 5 + HL_S / V), trainAt('test-c2', 'overground', HL_O, -6, -1, 6 + HL_O / V)], 14000);
+    bounds(r);
+    expect(r.trimMinDb, 'the through pair and the second train are trimmed together').toBeLessThan(-0.5);
+  });
 });
 
 test.describe('trains, real fleets', () => {

@@ -15,7 +15,7 @@ export const LEVEL_THROUGH_DB = -10;
 /** The wet send of a voice heard from the chalk: with the 300 Hz low-pass and the tank it lands near the table's -26. */
 export const WET_SEND = 0.6;
 
-/** Make-up gain (linear): the design's level minus the file's mastered level (both rolls were mastered 3 to 5 dB under). */
+/** Make-up gain (linear): the design's level minus the file's mastered level, read from the index (s5b: the rolls now reach -12 and -10, so it is 1). */
 export const makeupGain = (designDb, fileLevelDb) => dbToLin(designDb - (Number.isFinite(fileLevelDb) ? fileLevelDb : designDb));
 
 // ── type factors (design s5) ──
@@ -237,3 +237,23 @@ export const THROUGH_PAIR_DB = -3;          // two reads of the same roll sum to
 export const THROUGH_LP_HZ = 1200, THROUGH_PAN = 0.6, THROUGH_DUCK_DB = -6, SUCTION_DB = -4, SUCTION_S = 2;
 /** T3's level by closest-approach distance: full at 5 m, -6 dB per doubling. */
 export const passGain = (perp) => Math.min(1, 5 / Math.max(perp, 0.5));
+
+// ── s5a: one ceiling for the train family ──
+/** The family's ceiling at the output (predicted dBFS RMS): the top of the section 9 train rows. s5a item 7's one fallback is -11. */
+export const TRAIN_CEIL_DB = -10;
+/** The through-the-viewer pair counts once at this level (plus its type's dB): after the 1.2 kHz low-pass the pair measures about -12 at the output. */
+export const THROUGH_FAMILY_DB = -12;
+/** A near or tail pass-by does not fire while a pass-by younger than this is still playing (a nose pass-by always fires). */
+export const T3_HOLD_S = 1.4;
+/** Power sum, in dB, of the first n entries of p (dB each): -120 with none. A scalar loop, nothing allocated. */
+export function powerSumDb(p, n) {
+  let s = 0;
+  for (let i = 0; i < n; i++) s += Math.pow(10, p[i] / 10);
+  return s > 1e-12 ? 10 * Math.log10(s) : -120;
+}
+/** The family's trim in dB (zero or negative): the excess of the sum over the ceiling. */
+export const trimDbFor = (sumDb, ceilDb = TRAIN_CEIL_DB) => Math.min(0, ceilDb - sumDb);
+/** What predictedLevelDb() reports: the family after the trim, or the pass-by after the trim while one plays. */
+export const familyLevelDb = (sumDb, trimDb, t3Db) => Math.max(sumDb + trimDb, t3Db > -120 ? t3Db + trimDb : -120);
+/** A near or tail pass-by is held back while one younger than T3_HOLD_S plays. why: 'near' | 'tail' | 'nose' | 'late-nose'. */
+export const passByHeld = (why, playing, ageS) => playing && (why === 'near' || why === 'tail') && ageS < T3_HOLD_S;
