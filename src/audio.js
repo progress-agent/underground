@@ -34,6 +34,7 @@ let hasPrev = false, px = 0, py = 0, pz = 0, pH = 0;
 let clockT = 0;
 let forcedTeleport = false;
 let stateListener = null;
+let fleetOpts = null;
 const ruleQueue = [];
 
 function indexUrl() {
@@ -52,7 +53,7 @@ function build() {
   E.setVolume(pendingVolume);
   E.hooks.audible = () => { hasPrev = false; beds?.onAudible(); };
   E.hooks.resumed = () => { hasPrev = false; beds?.onAudible(); };
-  E.hooks.silenced = () => { beds?.stopAll(); bank.releaseAll(); };
+  E.hooks.silenced = () => { beds?.stopAll(); trains?.stopAll?.(); bank.releaseAll(); };
   // beds need the context's nodes, so they are made once the context exists (E.unmute creates it)
 }
 
@@ -60,6 +61,7 @@ function ensureBeds() {
   if (beds || !E.ctx) return;
   beds = createBeds({ E, bank, trains });
   trains.attach({ E, bank, buses: beds.buses, addResidencyRule: beds.addResidencyRule });
+  if (fleetOpts) trains.setFleets(fleetOpts);
   for (const r of ruleQueue) beds.addResidencyRule(r);
   if (DEV) installDebug();
 }
@@ -101,6 +103,11 @@ export function initSpatialSources({ trainSystem, thamesPoints } = {}) {
   if (thamesPoints?.length) probe.setPoints(thamesPoints);
 }
 export function getTrainSystem() { return trainSystemRef; }
+/**
+ * Lane T: the fleets the train voices listen to (src/audio/trains.js). One call from main.js, with getters so the late layers
+ * resolve when they exist: { trainSystem, overground: () => group, surfaceTrains: () => obj, groundY: ({x,z}) => y, VE }.
+ */
+export function registerTrainFleets(opts) { fleetOpts = opts; trains?.setFleets?.(opts); }
 /** For mode-sfx.js: the context and the node its voices feed (post mute, volume and the limiter's input; no depth filter). */
 export function getMasterBus() {
   return E?.ctx && beds && E.state !== 'off' && E.state !== 'failed' ? { ctx: E.ctx, input: beds.buses.modes } : null;
@@ -174,6 +181,7 @@ export function audioDebug() {
     get now() { return E?.ctx ? E.ctx.currentTime : 0; },
     get reduction() { return E?.limiter ? E.limiter.reduction : 0; },
     get log() { return E ? E.log.slice() : []; },
+    get trains() { return trains?.debug ? trains.debug() : null; },
     get tap() { return tapApi; },
     /** Override fields of the state the beds receive (for specs that drive the engine without moving the camera). null clears. */
     drive(fields) { override = fields ? { ...(override || {}), ...fields } : null; },

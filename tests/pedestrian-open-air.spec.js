@@ -24,6 +24,7 @@
 // removing the Jubilee's stub in parallel, and the integrator re-runs this spec on the merged build.
 
 import { test, expect } from '@playwright/test';
+import { unmute } from './helpers/audio-fixtures.js';
 
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(150000);
@@ -369,6 +370,7 @@ for (const [leg, from, toward, until] of [[1, 'Swiss Cottage', 'Finchley Road', 
 
 test('surface trains pass through the walker in the open: rumble and a brief shake, never a stop', async () => {
   await page.mouse.click(5, 300); // a user gesture: the mode voices have a bus
+  await unmute(page);             // nothing sounds before Unmute (Q1): the train voice under test is the recorded one (audio.trains.through)
   const r = await page.evaluate(async () => {
     const ug = window.__ug, m = ug.modes.registry.get('pedestrian');
     const frame = () => new Promise(res => requestAnimationFrame(res));
@@ -409,8 +411,8 @@ test('surface trains pass through the walker in the open: rumble and a brief sha
       let seen = 0;
       while (performance.now() - t0 < 12000) {
         await frame();
-        const d = m.debug(), lv = ug.modes.sfx.levels();
-        log.push({ regime: d.regime, inside: !!d.lastPass?.inside, rumble: d.lastPass?.rumble ?? 0, shake: d.shake, passT: d.passT, speed: d.tunnel?.speed, lv: lv?.trainRumble ?? 0 });
+        const d = m.debug();
+        log.push({ regime: d.regime, inside: !!d.lastPass?.inside, rumble: d.lastPass?.rumble ?? 0, shake: d.shake, passT: d.passT, speed: d.tunnel?.speed, lv: (ug.audio.trains?.through?.active ? 1 : 0) });
         if (d.lastPass?.inside) seen++;
         if (seen > 3 && !d.lastPass?.inside) break;
       }

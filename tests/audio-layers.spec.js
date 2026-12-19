@@ -132,6 +132,8 @@ test('L3b chalk rumble: one at 1.0 s after Unmute in the chalk, then on its sche
   await routeFixtures(page); await bootAudio(page);
   await page.evaluate(() => window.__ug.audio.drive({ altM: -110, chalkDepthM: 100, hour: 12 }));
   await unmute(page);
+  // a live train audible in the chalk holds the rumble back by design (trains.chalkVoiceAgeS): this test is about the rumble alone
+  await page.waitForFunction(() => window.__ug.audio.parts?.trains?.setTestTrains([], true) !== false && !!window.__ug.audio.parts?.trains, null, { timeout: 8000 });
   await page.waitForFunction(() => window.__ug.audio.beds?.rumbles >= 1, null, { timeout: 8000 });
   const r = await page.evaluate(() => ({ reverb: window.__ug.audio.reverbBuilt, rumbles: window.__ug.audio.beds.rumbles, shots: window.__ug.audio.beds.shotLog.filter(s => s.t - window.__ug.audio.unmuteAt < 3).length }));
   expect(r.reverb).toBe(true); expect(r.shots).toBe(0);

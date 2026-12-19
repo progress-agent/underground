@@ -320,7 +320,7 @@ test.describe('in the tunnel', () => {
         const lv = ug.modes.sfx.levels();
         if (d.phase !== 'tunnel') break;
         log.push({ speed: d.tunnel.speed, inside: d.trains.inside, s: d.tunnel.s, path: d.tunnel.path, card: !!d.card, shake: d.shake, passT: d.passT });
-        if (d.trains.inside) { maxShake = Math.max(maxShake, d.shake); maxRush = Math.max(maxRush, lv?.trainRush ?? 0); maxRumble = Math.max(maxRumble, lv?.trainRumble ?? 0); }
+        if (d.trains.inside) { maxShake = Math.max(maxShake, d.shake); maxRush = Math.max(maxRush, lv?.trainRush ?? 0); maxRumble = Math.max(maxRumble, ug.audio.trains?.through?.active ? 1 : 0); }   // maxRumble: the recorded through-viewer voice replaced the synth's rumble gain
         if (d.trains.passes > passesAtStart && !d.trains.inside && log.filter(x => x.inside).length > 3) break;
       }
       ug.fpsControls.keys.delete('w');

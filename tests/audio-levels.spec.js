@@ -17,6 +17,7 @@ const PLACES = {
 async function unmuteAt(page, place) {
   await page.evaluate((p) => window.__ug.audio.drive(p), place);
   await unmute(page);
+  await page.waitForFunction(() => window.__ug.audio.parts?.trains?.setTestTrains([], true) !== false && !!window.__ug.audio.parts?.trains, null, { timeout: 8000 });   // the beds alone: no live train in the chalk (trains have their own spec)
   await page.waitForFunction(() => window.__ug.audio.tap?.enabled && window.__ug.audio.ctxState === 'running', null, { timeout: 8000 });
 }
 

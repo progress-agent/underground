@@ -29,6 +29,8 @@
 // built; one-shots allocate a few short-lived nodes, which is the WebAudio
 // norm.
 
+import { feedTunnelPass } from '../audio/train-feed.js';
+
 const GLIDE = 0.06;       // seconds, setTargetAtTime constant for continuous voices
 const BUS_LEVEL = 0.4;    // overall mode-SFX level into the master bus (turned down to the sound-design mix table, s9, 19Dec26s)
 
@@ -196,10 +198,14 @@ export function createModeSfx({ getMasterBus = () => null } = {}) {
 
     // ── s30:P ──
     tunnelTrain(rush = 0, rumble = 0) {
+      // Lane T (19Dec26s): the recorded train voices (src/audio/trains.js) own the pass. The Pedestrian's rush and rumble go to
+      // them as one more signal, and while they run this synthesised voice stays silent so the pass is one voice, not two.
+      // With no recordings (they report not live) the old synth voice is still what you hear.
+      const recorded = feedTunnelPass(rush, rumble);
       const graph = build();
       if (!graph) return;
-      const r = Math.min(1, Math.max(0, Number(rush) || 0));
-      const m = Math.min(1, Math.max(0, Number(rumble) || 0));
+      const r = recorded ? 0 : Math.min(1, Math.max(0, Number(rush) || 0));
+      const m = recorded ? 0 : Math.min(1, Math.max(0, Number(rumble) || 0));
       glide(graph.rushGain.gain, 0.62 * Math.pow(r, 1.4), graph);
       glide(graph.rushBP.frequency, 380 + 2200 * r, graph);
       glide(graph.rumbleGain.gain, 0.5 * m, graph);

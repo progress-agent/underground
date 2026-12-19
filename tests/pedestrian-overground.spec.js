@@ -22,6 +22,7 @@
 // Pins are floors and behaviours, never counts: Lane T extends the Weaver to Cheshunt in parallel.
 
 import { test, expect } from '@playwright/test';
+import { unmute } from './helpers/audio-fixtures.js';
 import { speeds, oldRuleWindows } from './helpers/speed-windows.mjs';   // s21:T: state- and distance-based speed windows (see the helper)
 
 // Not serial: one failing leg does not hide the others. Every test sets its own state up on the shared page.
@@ -699,6 +700,7 @@ test('O-TWD: "towards" text at Hackney Downs, Edmonton Green, Liverpool Street, 
 
 test('O-PAS: an Overground train in the walker\'s lane passes through it in the open: rumble and a brief shake, never a stop; the other lane never does', async () => {
   await page.mouse.click(5, 300); // a user gesture: the mode voices have a bus
+  await unmute(page);             // nothing sounds before Unmute (Q1): the train voice under test is the recorded one (audio.trains.through)
   const run = (laneOpposite) => page.evaluate(async (laneOpposite) => {
     const ug = window.__ug, m = ug.modes.registry.get('pedestrian');
     const frame = () => new Promise(res => requestAnimationFrame(res));
@@ -740,8 +742,8 @@ test('O-PAS: an Overground train in the walker\'s lane passes through it in the 
         // any train running the opposite way is in the walker's lane, so a longer walk would meet one.
         while (performance.now() - t0 < 24000 && m.debug().clock - c0 < (laneOpposite ? 6 : 12)) {
           await frame();
-          const d = m.debug(), lv = ug.modes.sfx.levels();
-          log.push({ regime: d.regime, inside: !!d.lastPass?.inside, rumble: d.lastPass?.rumble ?? 0, shake: d.shake, passT: d.passT, speed: d.tunnel?.speed, lv: lv?.trainRumble ?? 0,
+          const d = m.debug();
+          log.push({ regime: d.regime, inside: !!d.lastPass?.inside, rumble: d.lastPass?.rumble ?? 0, shake: d.shake, passT: d.passT, speed: d.tunnel?.speed, lv: (ug.audio.trains?.through?.active ? 1 : 0),
             who: d.openAir.pass?.nearest?.id ?? null });
           if (d.lastPass?.inside) seen++;
           if (seen > 3 && !d.lastPass?.inside) break;
