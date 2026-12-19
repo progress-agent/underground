@@ -125,7 +125,7 @@ export function createTrains() {
   const famP = new Float64Array(MAX_SLOTS);                // s5a: the sounding voices' predicted levels, this tick
   let famN = 0, famDb = -120, trimDb = 0;
   const fired = { key: new Int32Array(4).fill(-1), at: new Float64Array(4).fill(-1e9), n: 0 };
-  const stats = { ticks: 0, steals: 0, assigns: 0, releases: 0, t3: 0, candidates: 0, maxVoices: 0, maxChains: 0 };
+  const stats = { ticks: 0, steals: 0, assigns: 0, releases: 0, t3: 0, candidates: 0, maxVoices: 0, maxChains: 0, roomCuts: 0, t3NoRoom: 0 };
 
   // ── fleet readers ────────────────────────────────────────────────────────
   function ogItems() {
@@ -257,7 +257,7 @@ export function createTrains() {
 
   // ── voices ───────────────────────────────────────────────────────────────
   const fileLevel = (id) => bank.meta(id)?.levelDb;
-  function makeChain(c, id, isSecond) {
+  function makeChain(c, id, isSecond, when = 0) {
     const buf = bank.acquire(id);
     if (!buf) return null;
     const meta = bank.meta(id) || {};
@@ -269,7 +269,7 @@ export function createTrains() {
     src.connect(hp || lp); if (hp) hp.connect(lp);
     lp.connect(g); g.connect(pan); pan.connect(trainBus);
     lp.connect(wet); wet.connect(buses.reverbIn);
-    E.start(src, 0, isSecond ? ls + (le - ls) / 2 : ls + rand() * (le - ls));
+    E.start(src, when, isSecond ? ls + (le - ls) / 2 : ls + rand() * (le - ls));
     liveRoll[id]++;
     return {
       id, key: c.key, src, hp, lp, g, pan, wet, isSecond, born: tickT,
@@ -292,6 +292,8 @@ export function createTrains() {
     if (second) { freeChain(second); second = null; }
     for (const ch of dying) freeChain(ch);
     dying.length = 0;
+    for (const ch of cutting) freeChain(ch);
+    cutting.length = 0;
     if (t3.chain) { killT3(); }
     through.active = false; through.key = -1; predDb = -120; approachS = Infinity; duckDb = 0; trackers[0].reset(); trackers[1].reset();
     famN = 0; famDb = -120; trimDb = 0; if (trimSlew && E?.ctx) trimSlew.jump(1);
@@ -312,34 +314,67 @@ export function createTrains() {
       ch.slp.to(c.lp); ch.sp.to(c.pan); ch.sr.to(c.rate);
     }
   }
-  /** Rolling sources alive right now: the slots, the second read and every voice still fading out. */
-  const sourcesNow = () => { let n = dying.length + (second ? 1 : 0); for (let s = 0; s < MAX_SLOTS; s++) if (chains[s]) n++; return n; };
+  /** Train sources alive right now (s5c item 1): the slots, the second read, every voice still fading out, and the pass-by. */
+  const sourcesNow = () => { let n = dying.length + (second ? 1 : 0) + (t3.chain ? 1 : 0); for (let s = 0; s < MAX_SLOTS; s++) if (chains[s]) n++; return n; };
+  /** The ceiling on running train sources (s5 / acceptance T2): 6 desktop, 4 phone, 3 in the chalk. */
+  const ceiling = () => (w4 > 0.5 ? 2 : (phone ? 3 : 5)) + 1;
+  const cutting = [];   // voices cut short to make room: out of the count at once, freed when their 20 ms ramp has stopped them
+  /** s5c item 3: ramp a voice's dry and wet to 0 over ROOM_CUT_S and stop it there; it no longer counts. */
+  function roomCut(ch, t) {
+    for (const p of [ch.g.gain, ch.wet.gain]) { const v = p.value; p.cancelScheduledValues(t); p.setValueAtTime(v, t); p.linearRampToValueAtTime(0, t + TL.ROOM_CUT_S); }
+    E.stop(ch.src, t + TL.ROOM_CUT_S);
+    cutting.push(ch);
+    ch.src.onended = () => { const i = cutting.indexOf(ch); if (i >= 0) { cutting[i] = cutting[cutting.length - 1]; cutting.pop(); freeChain(ch); } };
+    stats.roomCuts++;
+  }
+  /** s5c item 2: cut the fading voices nearest their end until one more source fits. Returns the start delay for the newcomer. */
+  function makeRoom(t) {
+    let need = sourcesNow() + 1 - ceiling(), cut = false;
+    while (need > 0 && dying.length) {
+      let k = 0; for (let i = 1; i < dying.length; i++) if (dying[i].dyingAt < dying[k].dyingAt) k = i;
+      const ch = dying[k]; dying[k] = dying[dying.length - 1]; dying.pop();
+      roomCut(ch, t); need--; cut = true;
+    }
+    return { need, delay: cut ? TL.ROOM_CUT_S : 0 };
+  }
   const hasChainFor = (key) => { for (let s = 0; s < MAX_SLOTS; s++) if (chains[s] && chains[s].key === key) return true; return false; };
   const candOf = (key) => { for (let j = 0; j < nC; j++) if (cands[j].key === key) return cands[j]; return null; };
 
   // ── one-shots: T3 ────────────────────────────────────────────────────────
-  function killT3() {
-    const ch = t3.chain; if (!ch) return;
+  function killT3(forRoom = false) {
+    const ch = t3.chain; if (!ch) return false;
     t3.chain = null;
     const t = E.ctx.currentTime;
-    ch.g.gain.cancelScheduledValues(t); ch.g.gain.setTargetAtTime(0, t, 0.01);
-    E.stop(ch.src, t + 0.06);
+    if (forRoom) {   // s5c item 3: cut for another pass-by, 20 ms, and the newcomer starts when it ends
+      const v = ch.g.gain.value; ch.g.gain.cancelScheduledValues(t); ch.g.gain.setValueAtTime(v, t); ch.g.gain.linearRampToValueAtTime(0, t + TL.ROOM_CUT_S);
+      E.stop(ch.src, t + TL.ROOM_CUT_S);
+    } else { ch.g.gain.cancelScheduledValues(t); ch.g.gain.setTargetAtTime(0, t, 0.01); E.stop(ch.src, t + 0.06); }
+    return true;
   }
   function fireT3(now, gain, pan0, pan1, offsetS, why, key) {
     if (!E.eventsOpen()) return false;                       // the event gate: the pass-by is a one-shot like any other (acceptance Q2)
     if (!bank.entries.get(PASS)?.buffer) return false;
+    // s5c item 2: the pass-by always has a place. A pass-by still playing is cut first, then fading voices, nearest their end first.
+    const t = E.ctx.currentTime;
+    const cutOwn = killT3(true);
+    let room = makeRoom(t);
+    if (room.need > 0) {
+      // guard only: sounding voices and the second read never pass base, so the fades always cover it
+      if (why === 'near' || why === 'tail') { stats.t3NoRoom++; return false; }
+      let q = -1; for (let s = 0; s < MAX_SLOTS; s++) if (chains[s] && chains[s].key !== key && (q < 0 || chains[s].cand.p < chains[q].cand.p)) q = s;
+      if (q >= 0) { roomCut(chains[q], t); chains[q] = null; selector.keys[q] = -1; room = { need: room.need - 1, delay: TL.ROOM_CUT_S }; }
+    }
     const buf = bank.acquire(PASS);
     if (!buf) return false;
-    killT3();
+    const d = cutOwn ? TL.ROOM_CUT_S : room.delay, t0 = t + d;
     const src = E.source(buf), g = E.gain(0), pan = E.pan(pan0);
     src.connect(g); g.connect(pan); pan.connect(trainBus);
-    const t = E.ctx.currentTime;
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.006);
-    if (pan1 !== pan0) { pan.pan.setValueAtTime(pan0, t); pan.pan.linearRampToValueAtTime(pan1, t + TL.T3_PAN_S); }
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(gain, t0 + 0.006);
+    if (pan1 !== pan0) { pan.pan.setValueAtTime(pan0, t0); pan.pan.linearRampToValueAtTime(pan1, t0 + TL.T3_PAN_S); }
     const meta = bank.meta(PASS) || {}, dur = Math.max(0.1, (meta.seconds || buf.duration) - offsetS);
-    E.start(src, 0, offsetS);
+    E.start(src, t0, offsetS);
     const ch = { src, g, pan };
-    t3.chain = ch; t3.endAt = now + dur; t3.startAt = now;
+    t3.chain = ch; t3.endAt = now + d + dur; t3.startAt = now + d;
     t3.db = TL.LEVEL_THROUGH_DB + 20 * Math.log10(Math.max(gain, 1e-3)) * 1;
     stats.t3++; if (t3.log.length < 40) t3.log.push({ at: now, why, key, gain, offset: offsetS });
     src.onended = () => { E.free(src, g, pan); bank.drop(PASS); if (t3.chain === ch) t3.chain = null; };
@@ -418,7 +453,7 @@ export function createTrains() {
     const base = w4 > 0.5 ? 2 : (phone ? 3 : 5), cap = Math.max(1, base - (through.active ? 1 : 0));
     // s5 / acceptance T2: the ceiling is on running sources (phone 3 + 1, desktop 5 + 1), and a voice that is fading out is one. The +1 is the
     // room a steal or the through pair's second read needs, so a voice given up this tick holds its place until its fade is over.
-    const budget = base + 1;
+    const budget = ceiling();
     selector.step(candKeys, candP, nC, cap);
     for (let r = 0; r < selector.relCount; r++) {
       const s = selector.relSlot[r];
@@ -455,7 +490,10 @@ export function createTrains() {
     if (through.active) {
       const c = candOf(through.key);
       if (c) {
-        if (!second && hasChainFor(through.key) && sourcesNow() < budget) second = makeChain(c, rollId, true);
+        if (!second && hasChainFor(through.key)) {   // s5c item 4: the second read has the pass-by's right to a place
+          const room = makeRoom(E.ctx.currentTime);
+          if (room.need <= 0) second = makeChain(c, rollId, true, room.delay ? E.ctx.currentTime + room.delay : 0);
+        }
         if (second) { second.cand = c; drive(second, c, true); }
       }
     }
@@ -466,9 +504,9 @@ export function createTrains() {
     trimDb = TL.trimDbFor(famDb);
     trimSlew.to(dbToLin(trimDb));
     predDb = TL.familyLevelDb(famDb, trimDb, t3.chain && now < t3.endAt ? t3.db : -120);
-    const sources = nv + (second ? 1 : 0) + dying.length;      // every rolling source: sounding, the second read, and those fading out
+    const sources = nv + (second ? 1 : 0) + dying.length + (t3.chain ? 1 : 0);   // every train source (s5c item 1), the pass-by included
     stats.maxVoices = Math.max(stats.maxVoices, sources);
-    stats.maxChains = Math.max(stats.maxChains, sources + (t3.chain ? 1 : 0));
+    stats.maxChains = Math.max(stats.maxChains, sources);
 
     // the hooks the beds read
     approachS = Infinity;

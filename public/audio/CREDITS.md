@@ -18,4 +18,4 @@ CC BY 3.0 asks for the title, the author, the source, the licence and a note of 
   - Used in: w2-underwater
   - Changes: 5 s excerpt, mono, low-passed at 2 kHz, level changed, looped
 
-Everything else is CC0 1.0 (BigSoundBank, Joseph Sardin) and needs no credit; it is named here as a courtesy.
+Everything else is CC0 1.0 (BigSoundBank: Joseph Sardin, three of them with Axeline T.) and needs no credit; it is named here as a courtesy.

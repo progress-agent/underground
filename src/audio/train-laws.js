@@ -14,6 +14,8 @@ export const LEVEL_T1_DB = -10;
 export const LEVEL_THROUGH_DB = -10;
 /** The wet send of a voice heard from the chalk: with the 300 Hz low-pass and the tank it lands near the table's -26. */
 export const WET_SEND = 0.6;
+/** s5c: a fading voice (or a pass-by) cut to make room for the pass-by or the second read ramps to 0 over this, and the newcomer starts when it ends. */
+export const ROOM_CUT_S = 0.02;
 
 /** Make-up gain (linear): the design's level minus the file's mastered level, read from the index (s5b: the rolls now reach -12 and -10, so it is 1). */
 export const makeupGain = (designDb, fileLevelDb) => dbToLin(designDb - (Number.isFinite(fileLevelDb) ? fileLevelDb : designDb));
