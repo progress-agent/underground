@@ -3,6 +3,11 @@
 // Fixtures stand in for recordings (tests/fixtures/audio); with real assets in public/audio, run with UG_REAL_AUDIO=1.
 import { test, expect } from '@playwright/test';
 import { boot, unmute, routeFixtures, sleep, haveRealAssets } from './helpers/audio-fixtures.js';
+import { UNMUTE_S, unmuteGain } from '../src/audio/curves.js';
+
+// The master gain the engine schedules t seconds after Unmute: the curve is laid down as 25 linear segments (engine.js unmuteCurve).
+const SEG = 25;
+const scheduledUnmuteGain = (t) => { const d = UNMUTE_S / SEG, i = Math.min(SEG - 1, Math.floor(t / d)), g0 = unmuteGain(i * d), g1 = unmuteGain((i + 1) * d); return g0 + (g1 - g0) * Math.min(1, (t - i * d) / d); };
 
 const REAL = !!process.env.UG_REAL_AUDIO && haveRealAssets();
 const bootAudio = (page) => (REAL ? boot(page, '/?skipintro=1') : boot(page));
@@ -33,11 +38,15 @@ test.describe('Q2 fade from silence', () => {
         const rms = (x) => { let s = 0; for (let i = 0; i < x.length; i++) s += x[i] * x[i]; return 10 * Math.log10(Math.max(s / Math.max(1, x.length), 1e-20)); };
         const first = t.sinceUnmute(0, 0.5), early = t.sinceUnmute(0, 2.5), settle = t.sinceUnmute(3.0, 4.0), steady = t.sinceUnmute(8, 11);
         return {
-          firstRms: rms(first), samples: first.length, high: t.perWindow(0, 0.1, 0, early).map(w => w.high),
+          firstRms: rms(first), samples: first.length, lead: t.t0 - a.unmuteAt, sr: t.sampleRate(), high: t.perWindow(0, 0.1, 0, early).map(w => w.high),
           settleRms: rms(settle), steadyRms: rms(steady), shots: a.beds.shotLog.filter(s => s.t - a.unmuteAt < 3).map(s => s.id),
         };
       });
-      expect(r.samples).toBeGreaterThan(20000);
+      // The tap is made with the context at Unmute, so its first block lands a block or two later (85 to 107 ms seen). What it missed is
+      // covered only if the gain there could not carry anything over -50 dBFS: a full-scale source times the scheduled gain at the lead.
+      const leadDb = 20 * Math.log10(Math.max(scheduledUnmuteGain(Math.max(0, r.lead)), 1e-9));
+      expect(leadDb, `tap starts ${(r.lead * 1000).toFixed(0)} ms after Unmute, where the gain is ${leadDb.toFixed(1)} dB`).toBeLessThanOrEqual(-50);
+      expect(r.samples, 'every sample from the tap start to 0.5 s').toBeGreaterThanOrEqual(Math.floor((0.5 - Math.max(0, r.lead)) * r.sr) - 1);
       expect(r.firstRms, 'first 500 ms under -50 dBFS').toBeLessThanOrEqual(-50);
       for (const h of r.high) expect(h, 'no 100 ms window above -50 dBFS in 4 to 16 kHz').toBeLessThanOrEqual(-50);
       expect(Math.abs(r.settleRms - r.steadyRms), `bed reaches its level by 3 to 4 s (steady ${r.steadyRms.toFixed(1)})`).toBeLessThanOrEqual(name === 'chalk' ? 8 : 1.0); // the chalk's one-shot-free level is the rumble swelling from 1 s: it moves by design, the air beneath it (-46) is checked in L3b
