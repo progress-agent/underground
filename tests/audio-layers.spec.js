@@ -10,7 +10,8 @@ const bootAudio = (page) => (REAL ? boot(page, '/?skipintro=1') : boot(page));
 async function start(page, place = { altM: 1, hour: 12, chalkDepthM: 100 }) {
   await routeFixtures(page);
   await bootAudio(page);
-  await page.evaluate((p) => window.__ug.audio.drive(p), place);
+  // greenery is now read from the baked ground under the camera (Lane F); these specs are about the other layers, so pin it off
+  await page.evaluate((p) => window.__ug.audio.drive({ greenery: 0, ...p }), place);
   await unmute(page);
   await page.waitForFunction(() => window.__ug.audio.tap?.enabled && window.__ug.audio.ctxState === 'running', null, { timeout: 8000 });
   await page.waitForFunction(() => window.__ug.audio.fade > 0.99, null, { timeout: 8000 });

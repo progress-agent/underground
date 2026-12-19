@@ -624,27 +624,34 @@ export function createSolidWorld({ getGroundY = () => null, getWaterSurfaceY = (
     return false;
   }
 
-  /** What a body can stand on from the new solids: the highest top at (x, z), or NEG. */
-  function standOn(x, z, feetY, step) {
+  /**
+   * What a body can stand on from the new solids: the highest top at (x, z), or NEG.
+   * `who` (optional, audio:F) is filled with which layer's item won: who.layer = 'bridge' | 'motorway' | 'station' | 'tideway'
+   * | 'outline' ('' when nothing). It changes no height.
+   */
+  function standOn(x, z, feetY, step, who = null) {
     let best = NEG;
+    let bestLayer = null;
     for (const layer of layers()) {
       if (!layer.grid) continue;
       visit(layer, x, x, z, z, (it) => {
         if (it.ring) {
           if (x < it.minX || x > it.maxX || z < it.minZ || z > it.maxZ) return false;
           const top = it.base + it.h * (it.absolute ? 1 : scale);
-          if (top <= feetY + step && top > best && pointInRing(x, z, it.ring)) best = top;
+          if (top <= feetY + step && top > best && pointInRing(x, z, it.ring)) { best = top; bestLayer = layer; }
           return false;
         }
         if (!it.stand) return false;
         const l = localOf(it, x, z);
         if (l.u < it.uF || l.u > it.uL || l.v < it.v0 || l.v > it.v1) return false;
         const top = profAt(it, it.top, l.u);
-        if (top <= feetY + step) { if (top > best) best = top; }
-        else if (it.lift && feetY <= top && profAt(it, it.under, l.u) <= feetY && top > best) best = top;
+        if (top <= feetY + step) { if (top > best) { best = top; bestLayer = layer; } }
+        else if (it.lift && feetY <= top && profAt(it, it.under, l.u) <= feetY && top > best) { best = top; bestLayer = layer; }
         return false;
       });
     }
+    if (who) who.layer = bestLayer === bridgeLayer ? 'bridge' : bestLayer === motorLayer ? 'motorway' : bestLayer === stationLayer ? 'station'
+      : bestLayer === tidewayLayer ? 'tideway' : bestLayer ? 'outline' : '';
     return best;
   }
 

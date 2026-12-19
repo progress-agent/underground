@@ -78,6 +78,7 @@ import { createBalloonMode } from './balloon.js';
 import { createCollisionService } from './collision.js';
 import { createPhysicsPanel } from './physics-panel.js';
 import { createModeSfx } from './mode-sfx.js';
+import { surface } from '../audio/surface.js'; // audio:F
 import { createLookInput } from './pointer-lock.js';
 import { createModeHud } from './hud.js';
 import { getWindAt, getSurfaceWind } from '../wind.js';
@@ -120,6 +121,7 @@ export function installModes({
     getWaterSurfaceY: (x, z) => waterSurfaceAt(x, z),
     isSubmerged: (x, y, z) => isSubmergedAt(x, y, z),
   });
+  surface.setSources({ collision: () => collision, VE }); // audio:F: the underfoot probe asks the collision service what the feet stand on
   const master = sliderAccess(document, 'masterHeight');
 
   let hud = null;

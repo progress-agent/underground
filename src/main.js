@@ -154,7 +154,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { createLensSystem } from './lens.js';
-import { updateAudio, setMasterVolume, setMuted, setTabVisible, isAudioReady, isAudioActive, isMuted, onAudioState, initSpatialSources, createAudioState } from './audio.js';
+import { updateAudio, setMasterVolume, setMuted, setTabVisible, isAudioReady, isAudioActive, isMuted, onAudioState, initSpatialSources, initSurfaceSources, createAudioState } from './audio.js';
 import { createIntro } from './intro.js';
 import { initIntroTuner } from './intro-tuner.js';
 // ── s24:O ──
@@ -5050,7 +5050,7 @@ function tick(frameTime) {
     AS.pedPhase = _ped ? _ped.audioPhase : 0;
     AS.mode = modeSystem?.registry.activeId ?? 'deity';
     AS.hour = sunSystem.hour;
-    AS.greenery = 0; // not cheaply available (the surface texture is on the GPU): park rules stay off
+    AS.greenery = 0; // audio.js overwrites it from the baked greenery mask (audio:F) once that is loaded
     updateAudio(dt, AS);
     // ── /audio:E ──
   }
@@ -5115,6 +5115,7 @@ modeSystem = installModes({
   getHeightScale: getBuildingHeightScale,
   getMasterBus,
 });
+initSurfaceSources({ roads: () => roads, ground: () => surfaceTexState }); // audio:F: what is under the walker's feet (roads, baked greenery)
 // ── /sprint:A1 ──
 // D-058: the phone layout (mode bar, thumbstick, buttons) on touch devices only.
 const touchUi = TOUCH_UI ? installTouchUi({ registry: modeSystem.registry, canvas: renderer.domElement,

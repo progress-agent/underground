@@ -462,17 +462,29 @@ export function createPedestrianMode(ctx) {
     };
   }
 
+  // ── audio:F ── what the feet and the board tell the sound (src/modes/mode-sfx.js body(): the underfoot class, push, take-off)
+  const footBody = { x: 0, y: 0, z: 0, state: 'ground', board: false, speed: 0, push: 0, pushPhase: 0, phase: 0 };
   function sound(groundSpeed, pass = null) {
     const s = ctx.sfx;
     if (!s) return;
+    if (s.body) {
+      const fb = footBody, inBody = phase === 'body' || phase === 'enter', cp = ctx.camera.position;
+      fb.x = inBody ? body.x : cp.x; fb.z = inBody ? body.z : cp.z; fb.y = inBody ? body.y : cp.y - P.eye * VE;
+      fb.state = inBody ? body.state : 'ground';
+      fb.board = !!s14dBoard.on; fb.speed = groundSpeed;
+      fb.push = s14dBoard.skate.push; fb.pushPhase = s14dBoard.skate.pushPhase;
+      fb.phase = phase === 'tunnel' ? (regime === 'open' ? 0 : (arrived ? 2 : 1)) : (phase === 'shaft' || phase === 'transfer' ? 2 : 0);
+      s.body(fb);
+    }
+    // ── /audio:F ──
     s.footsteps(groundSpeed);
     s.tunnelTrain?.(pass?.rush ?? 0, pass?.rumble ?? 0); // s30:P
     s.jetpack(phase === 'body' && body.jet ? Math.min(1, 0.55 + Math.max(0, body.vy) / (P.jetMaxRise * 2)) : 0);
     for (const e of lastEvents) {
       if (e.type === 'splash') s.splash(e.intensity);
       else if (e.type === 'stroke') s.strokes(1);
-      else if (e.type === 'climb') s.splash(0.25);
-      else if (e.type === 'land' && e.speed > 4) s.footsteps(0); // reset cadence; the next step sounds at once
+      else if (e.type === 'climb') (s.climb ? s.climb() : s.splash(0.25)); // audio:F: the recorded run-off
+      else if (e.type === 'land') (s.land ? s.land(e.speed) : e.speed > 4 && s.footsteps(0)); // audio:F: two hard steps, or the deck slap on the board
     }
     lastEvents = []; // one-shots play once, whichever phase runs next
   }
