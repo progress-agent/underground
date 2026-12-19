@@ -30,7 +30,7 @@
 // norm.
 
 const GLIDE = 0.06;       // seconds, setTargetAtTime constant for continuous voices
-const BUS_LEVEL = 0.55;   // overall mode-SFX level into the master bus
+const BUS_LEVEL = 0.4;    // overall mode-SFX level into the master bus (turned down to the sound-design mix table, s9, 19Dec26s)
 
 export function createModeSfx({ getMasterBus = () => null } = {}) {
   let g = null; // built graph
@@ -213,9 +213,9 @@ export function createModeSfx({ getMasterBus = () => null } = {}) {
       const graph = build();
       if (!graph) return;
       const k = Math.min(1.5, Math.max(0.1, Number(intensity) || 1));
-      oneShot(graph, { dur: 0.7, gain: 0.5 * k, filter: 'bandpass', f0: 2600, f1: 280, q: 0.6, rate: 0.9 });
-      oneShot(graph, { dur: 0.35, gain: 0.25 * k, filter: 'highpass', f0: 3000, f1: 1200, q: 0.5, rate: 1.4, delay: 0.03 });
-      thump(graph, { freq: 55, dur: 0.25, gain: 0.35 * k });
+      oneShot(graph, { dur: 0.7, gain: 0.38 * k, filter: 'bandpass', f0: 2600, f1: 280, q: 0.6, rate: 0.9 });
+      oneShot(graph, { dur: 0.35, gain: 0.19 * k, filter: 'highpass', f0: 3000, f1: 1200, q: 0.5, rate: 1.4, delay: 0.03 });
+      thump(graph, { freq: 55, dur: 0.25, gain: 0.26 * k });
     },
 
     strokes(intensity = 1) {

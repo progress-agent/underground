@@ -193,10 +193,10 @@ export class CrossingTrigger {
     if (this.armedXing) {
       if (this.prevS > -X_FIRE_DEPTH_M && s <= -X_FIRE_DEPTH_M) fired |= 1;
       else if (this.prevS < X_FIRE_DEPTH_M && s >= X_FIRE_DEPTH_M) fired |= 2;
-      if (fired) { this.armedXing = false; this.farXing = false; this.tXing = t; this.log.push({ t, id: fired & 1 ? 'x1' : 'x2' }); }
+      if (fired) { this.armedXing = false; this.farXing = false; this.tXing = t; this.log.push({ t, id: fired & 1 ? 'x1' : 'x2', s }); }
     }
     if (this.armedChalk && this.prevC < X_FIRE_DEPTH_M && c >= X_FIRE_DEPTH_M) {
-      fired |= 4; this.armedChalk = false; this.farChalk = false; this.tChalk = t; this.log.push({ t, id: 'x3' });
+      fired |= 4; this.armedChalk = false; this.farChalk = false; this.tChalk = t; this.log.push({ t, id: 'x3', c });
     }
     this.prevS = s; this.prevC = c;
     return fired;

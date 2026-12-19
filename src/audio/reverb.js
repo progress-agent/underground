@@ -9,7 +9,7 @@ import { COMB_DELAYS_S, combGains } from './curves.js';
 
 export const REVERB_WET = 1.0; // the wet level is set by the sends, calibrated against the real assets by listening (notes.md)
 export const ALLPASS = [{ t: 0.0231, g: 0.6 }, { t: 0.0373, g: 0.6 }];
-const DAMP_HZ = 1600, DAMP_Q = 0.5, IN_LP_HZ = 2500, PREDELAY_S = 0.07;
+const DAMP_HZ = 1600, DAMP_Q = -6, /* Chrome's lowpass Q is in dB: the design's linear 0.5 is -6 dB; at 0 or +0.5 dB the comb loop grows without bound */ IN_LP_HZ = 2500, PREDELAY_S = 0.07;
 
 /** Returns { input, output, setRt60(rt60), nodes: [...], dispose() }. Every node is counted through the engine. */
 export function buildChalkReverb(E, rt60 = 4.5) {
@@ -34,7 +34,7 @@ export function buildChalkReverb(E, rt60 = 4.5) {
   const fbs = [];
   for (let i = 0; i < 4; i++) {
     const sum = add(E.gain(1)), dly = add(E.delay(COMB_DELAYS_S[i], 0.3));
-    const damp = add(E.filter('lowpass', DAMP_HZ, DAMP_Q)); // Q stays at or under 0.7 so the loop cannot ring
+    const damp = add(E.filter('lowpass', DAMP_HZ, DAMP_Q)); // -6 dB (linear 0.5): any resonance peak above -3 dB makes the feedback loop unstable in Chrome
     const fb = add(E.gain(gains[i]));
     const tap = add(E.gain(0.5));
     tail.connect(sum);

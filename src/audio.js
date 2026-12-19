@@ -17,6 +17,7 @@ import { createTrains } from './audio/trains.js';
 import { createRiverProbe } from './audio/river.js';
 import { createAudioState } from './audio/state.js';
 import { clamp } from './audio/curves.js';
+import { createTap } from './audio/debug.js'; // dev only: unused (and dropped) in production builds
 
 export { createAudioState };
 
@@ -146,11 +147,9 @@ export function updateAudio(dt, S) {
 }
 
 // ── dev build only: window.__ug.audio ─────────────────────────────────────
-let debugApi = null;
-async function installDebug() {
-  const { createTap } = await import('./audio/debug.js');
+function installDebug() {
   tapApi = createTap(E);
-  debugApi = true;
+  if (E.analyser && !tapApi.enabled) tapApi.enable(20);
 }
 /** The dev test surface (main.js puts it on window.__ug.audio). Nothing here is reachable in production builds. */
 export function audioDebug() {
@@ -177,7 +176,7 @@ export function audioDebug() {
     get log() { return E ? E.log.slice() : []; },
     get tap() { return tapApi; },
     /** Override fields of the state the beds receive (for specs that drive the engine without moving the camera). null clears. */
-    drive(fields) { override = fields ? { ...fields } : null; },
+    drive(fields) { override = fields ? { ...(override || {}), ...fields } : null; },
     teleport: markTeleport,
     get parts() { return { E, bank, beds, trains }; },
     unlock, setMuted, setMasterVolume, setTabVisible,

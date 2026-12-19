@@ -19,7 +19,7 @@ export const RETURN_FADE_S = 0.3;
 export const UNLOCK_TIMEOUT_MS = 1500;
 export const LIMITER = { threshold: -6, knee: 3, ratio: 20, attack: 0.002, release: 0.2 }; // design s9
 /** Chrome's DynamicsCompressor adds make-up gain; this trim after it cancels it so levels read at the output are the design's. */
-export const OUTPUT_TRIM = 0.7; // measured in tests/audio-engine.spec.js (see notes.md)
+export const OUTPUT_TRIM = 0.81; // measured in tests/audio-engine.spec.js (see notes.md)
 const SEGMENTS = 25;
 
 export function createEngine({ tap = false, onState = null } = {}) {
@@ -80,7 +80,7 @@ export function createEngine({ tap = false, onState = null } = {}) {
   E.tau = (base) => (E.ctx && nowT() < E.boostUntil ? Math.max(base, 0.2) : base);
   /** A param that is only written when its target moves more than eps. */
   E.slew = (param, tau, eps = 1e-4) => {
-    let last = NaN;
+    let last = -1e12; // never NaN: abs(v - NaN) > eps is false and the first write would be skipped
     return {
       param,
       to(v) { if (!(Math.abs(v - last) > eps)) return; last = v; param.setTargetAtTime(v, nowT(), E.tau(tau)); },

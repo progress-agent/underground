@@ -22,7 +22,7 @@ const TICK_S = 1 / 30;           // beds are driven at 30 Hz; crossings are chec
 const START_EPS = 0.002, STOP_EPS = 0.0003, QUIET_S = 2;
 const FIRST_EVENT_S = 3;         // no one-shot, spot or scheduled rumble in the first 3 s after Unmute (design s2)
 const FIRST_RUMBLE_S = 1.0;      // except the chalk's rumble at 1.0 s
-export const RUMBLE_SEND = 0.5;  // tuned by ear against the real T1 (design s13); the wet level is calibrated here
+export const RUMBLE_SEND = 0.25;  // tuned by ear against the real T1 (design s13); the wet level is calibrated here
 export const NIGHT_DB = -4, NIGHT_LP_HZ = 6000, PARK_DB = -6;
 const BORE_DB = -2, BORE_LP = 1500, STATION_LP = 6000, SWELL_DB = 6, SWELL_LP = 5000;
 const U2_TAU = 0.2;              // 0.6 s crossfade
@@ -110,7 +110,7 @@ export function createBeds({ E, bank, trains, tap = false }) {
   earth.connect(bedsDuck);
   bedsDuck.connect(mixDuck); events.connect(mixDuck); modes.connect(mixDuck);
   mixDuck.connect(E.mix);
-  const buses = { surface, earth, events, reverbIn, modes, mixDuck, bedsDuck, mix: E.mix };
+  const buses = { surfaceLP, surfaceVol, surface, earth, events, reverbIn, modes, mixDuck, bedsDuck, mix: E.mix };
   const sLP = E.slew(surfaceLP.frequency, 0.12, 5), sVol = E.slew(surfaceVol.gain, 0.25, 1e-4), sDuck = E.slew(bedsDuck.gain, 0.3, 1e-3);
   const sRev = E.slew(reverbIn.gain, 0.17, 1e-3);
 
@@ -165,7 +165,7 @@ export function createBeds({ E, bank, trains, tap = false }) {
     let w = null;
     if (wet > 0 && rev) { w = E.gain(gain * wet); p.connect(w); w.connect(reverbIn); }
     E.start(s, 0, off, dur);
-    live++;
+    live++; C.shots = (C.shots || 0) + 1; (C.shotLog ||= []).push({ id, t });
     s.onended = () => { E.free(s, g, p, w); bank.drop(id); live--; };
     return true;
   }
@@ -233,13 +233,13 @@ export function createBeds({ E, bank, trains, tap = false }) {
   }
   function rumble(S, now) {
     const buf = bank.acquire('t1-tunnel-roll');
-    if (!buf) { nextRumble = now + 4; return; }
+    if (!buf) { nextRumble = now + 0.4; return; }
     rumbleParams(S.c, rand(), RU);
     const hold = 3 + rand() * 3, swell = 2.5, out = 4, dur = swell + hold + out;
     const meta = bank.meta('t1-tunnel-roll') || {};
     const ls = meta.loop ? meta.loop[0] : 0, le = meta.loop ? Math.min(meta.loop[1], buf.duration) : buf.duration;
     const s = E.source(buf, { loop: true, loopStart: ls, loopEnd: le, rate: RU.rate });
-    const lp = E.filter('lowpass', 450, 0.7), g = E.gain(0), p = E.pan(0), dryG = E.gain(0.25), wetG = E.gain(RUMBLE_SEND);
+    const lp = E.filter('lowpass', 450, 0.7), g = E.gain(0), p = E.pan(0), dryG = E.gain(0.12), wetG = E.gain(RUMBLE_SEND);
     const lvl = dbToLin(RU.levelDb);
     s.connect(lp).connect(g).connect(p);
     p.connect(dryG).connect(events); p.connect(wetG).connect(reverbIn);
@@ -337,6 +337,17 @@ export function createBeds({ E, bank, trains, tap = false }) {
   /** The mix duck and bumps back to rest (after a mute). */
   function onAudible() { nextCar = nextBird = nextDrip = nextRumble = -1; xing.prevS = NaN; xing.prevC = NaN; acc = 1; }
 
+  /** Σ (gain × bus × file level)² over the running beds, in dB: moves smoothly under an equal-power crossfade. */
+  function bedPowerDb() {
+    let p = 0;
+    for (const b of beds) {
+      if (!b.running) continue;
+      const lvl = Math.pow(10, (bank.meta(b.id)?.levelDb ?? -36) / 20);
+      const bus = b.bus === surface ? surfaceVol.gain.value * surfaceBump.gain.value : 1;
+      p += (b.g.gain.value * bus * lvl) ** 2;
+    }
+    return 10 * Math.log10(Math.max(p, 1e-12));
+  }
   return {
     buses, update, stopAll, onAudible, trains, oneShot,
     addResidencyRule(fn) { rules.push(fn); },
@@ -345,7 +356,9 @@ export function createBeds({ E, bank, trains, tap = false }) {
       return {
         targets: { ...T }, rev: !!rev, gate: { build: gate.build, open: gate.open, wasInChalk: gate.wasInChalk, suppressed: gate.suppressed },
         reverbBuilds: C.reverbBuilds || 0, reverbTeardowns: C.reverbTeardowns || 0, rumbles: C.rumbles || 0,
-        running: beds.filter(b => b.running).map(b => b.id), live, xlog: xing.log.slice(-40),
+        running: beds.filter(b => b.running).map(b => b.id), live, shots: C.shots || 0, shotLog: (C.shotLog || []).slice(-40), xlog: xing.log.slice(-40),
+        // the modelled output power of the beds from the live gain nodes (dB), for the crossfade smoothness test
+        bedPowerDb: bedPowerDb(),
         values: {
           s1: s1.running ? s1.g.gain.value : 0, u1: u1.running ? u1.g.gain.value : 0, u1Rate: u1.running ? u1.a.playbackRate.value : 0,
           u1Lp: u1.running ? u1.lpf.frequency.value : 0, surfaceLp: surfaceLP.frequency.value, surfaceVol: surfaceVol.gain.value,
