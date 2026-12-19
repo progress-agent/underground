@@ -213,7 +213,7 @@ import { setTrainEconomies, trainBatchStats } from './trains.js';
 // ── sprint:A1 ──
 import { installModes } from './modes/index.js';
 import { deityRegimeSpeed } from './modes/deity-speed.js';
-import { getMasterBus, audioDebug } from './audio.js';
+import { getMasterBus, audioDebug, registerTrainFleets } from './audio.js';
 // ── /sprint:A1 ──
 // ── s25:P ──
 import { createTubeInterior } from './tube-interior.js';
@@ -516,6 +516,7 @@ const trainSystem = createTrainSystem({ scene, renderer, camera });
 // ── Audio: nothing starts before the Unmute button (HUD). Its click creates or resumes the AudioContext (src/audio.js). ──
 // The old first-gesture unlock is gone: a click, key or touch elsewhere starts no audio and fetches nothing.
 const audioState = createAudioState(); // one object, filled and reused every frame (src/audio/state.js)
+registerTrainFleets({ trainSystem, overground: () => overgroundGroup, surfaceTrains: () => surfaceTrains, groundY: getTerrainMeshSurfaceY, VE: VERTICAL_EXAGGERATION }); // audio:T
 
 // ── Tab visibility — fade audio when backgrounded ──
 document.addEventListener('visibilitychange', () => {
