@@ -1,0 +1,67 @@
+{
+  "id": "steps-wade",
+  "name": "Wading footsteps",
+  "kind": "set",
+  "seconds": 1.6,
+  "loudness": {
+    "value": -39.47,
+    "unit": "LUFS, the loudest 400 ms of master.wav",
+    "filter": "fourth-order Butterworth high-pass at 350 Hz, standing in for a phone speaker (the estate-sounds ruler)",
+    "integrated_lufs": -41.43,
+    "rms_dbfs": -44.15,
+    "rms_measured_over": "whole file",
+    "sample_peak_dbfs": -18.0,
+    "true_peak_dbtp": -16.93,
+    "level_db_target": -18,
+    "level_db_written": -18,
+    "ceiling_limited": false
+  },
+  "source": [
+    {
+      "page": "https://bigsoundbank.com/shoes-in-the-water-s0690.html",
+      "title": "Shoes in the Water",
+      "maker": "Joseph SARDIN",
+      "candidate": "bsb-0690",
+      "file": "0690.wav",
+      "download": "https://bigsoundbank.com/UPLOAD/bwf-en/0690.wav",
+      "licence": "CC0 1.0"
+    }
+  ],
+  "licence": {
+    "name": "CC0 1.0",
+    "wording": "License CC0 (public domain): Free and royalty-free; site licence page: 'Creative Commons CC0 1.0 Universal ... Use, including for commercial purposes. Without any restrictions.'",
+    "page": "https://bigsoundbank.com/licenses.html",
+    "date_checked": "2026-12-19",
+    "kept": "Wording as read on the source page (candidates.json); originals on the NAS."
+  },
+  "original_sha256": [
+    "69b9672d3d4a62d930c404383c41112310be461b4ec0ee58fc1550a79ac2239b"
+  ],
+  "original_path": [
+    "/Volumes/PROJECT/BACKUPS/underground-audio/originals/bsb-0690/0690.wav"
+  ],
+  "changes": "variant 1: layer 1 (bsb-0690): cut 0.500 s from 12.840 s; fade in 5 ms, fade out 100 ms; gain -15.04 dB, set by measurement so the sample peak is -18.00 dBFS | variant 2: layer 1 (bsb-0690): cut 0.500 s from 24.940 s; fade in 5 ms, fade out 100 ms; gain -11.04 dB, set by measurement so the sample peak is -18.00 dBFS | variant 3: layer 1 (bsb-0690): cut 0.500 s from 39.320 s; fade in 5 ms, fade out 100 ms; gain -8.33 dB, set by measurement so the sample peak is -18.00 dBFS | variants laid end to end with 50 ms silence between them",
+  "edits": [
+    "decode to 48 kHz mono float, channels averaged",
+    "variant 1: layer 1 (bsb-0690): cut 0.500 s from 12.840 s; fade in 5 ms, fade out 100 ms; gain -15.04 dB, set by measurement so the sample peak is -18.00 dBFS",
+    "variant 2: layer 1 (bsb-0690): cut 0.500 s from 24.940 s; fade in 5 ms, fade out 100 ms; gain -11.04 dB, set by measurement so the sample peak is -18.00 dBFS",
+    "variant 3: layer 1 (bsb-0690): cut 0.500 s from 39.320 s; fade in 5 ms, fade out 100 ms; gain -8.33 dB, set by measurement so the sample peak is -18.00 dBFS",
+    "variants laid end to end with 50 ms silence between them"
+  ],
+  "made_by": {
+    "repo": null,
+    "script": "assets/tools/cut.py",
+    "sha256": "bf9b28fb3b0832b437c48188acbd72691790dbbdc1ff29b23048c2f4200ab470",
+    "selection": "assets/selection.json",
+    "selection_sha256": "99fae4e6c986e1bd6d02b669de346cb9e136c14af5195dd075c5b22d83b2798a"
+  },
+  "verdicts": [],
+  "used_by": [
+    {
+      "project": "underground",
+      "where": "src/audio",
+      "since": "19Dec26s"
+    }
+  ],
+  "selection_status": "firm"
+}

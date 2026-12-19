@@ -1,0 +1,69 @@
+{
+  "id": "u1-earth",
+  "name": "Earth bed",
+  "kind": "loop",
+  "seconds": 8.0,
+  "loudness": {
+    "value": -41.68,
+    "unit": "LUFS, the loudest 400 ms of master.wav",
+    "filter": "fourth-order Butterworth high-pass at 350 Hz, standing in for a phone speaker (the estate-sounds ruler)",
+    "integrated_lufs": -36.97,
+    "rms_dbfs": -35.0,
+    "rms_measured_over": "loop region",
+    "sample_peak_dbfs": -22.66,
+    "true_peak_dbtp": -22.66,
+    "level_db_target": -35,
+    "level_db_written": -35,
+    "ceiling_limited": false
+  },
+  "source": [
+    {
+      "page": "https://bigsoundbank.com/eurostar-car-in-a-tunnel-s0636.html",
+      "title": "Eurostar car in a tunnel",
+      "maker": "Joseph SARDIN",
+      "candidate": "bsb-0636",
+      "file": "0636.wav",
+      "download": "https://bigsoundbank.com/UPLOAD/bwf-en/0636.wav",
+      "licence": "CC0 1.0"
+    }
+  ],
+  "licence": {
+    "name": "CC0 1.0",
+    "wording": "License CC0 (public domain): Free and royalty-free; site licence page: 'Creative Commons CC0 1.0 Universal ... Use, including for commercial purposes. Without any restrictions.'",
+    "page": "https://bigsoundbank.com/licenses.html",
+    "date_checked": "2026-12-19",
+    "kept": "Wording as read on the source page (candidates.json); originals on the NAS."
+  },
+  "original_sha256": [
+    "507d110c800cfac0e673f7c0cd14df956e746cfaaef087ffc0893dc9b77a0561"
+  ],
+  "original_path": [
+    "/Volumes/PROJECT/BACKUPS/underground-audio/originals/bsb-0636/0636.wav"
+  ],
+  "changes": "layer 1 (bsb-0636): low-pass 4000 Hz, 12 dB/oct (second-order Butterworth, causal) | layer 1 (bsb-0636): cut 8.000 s from 125.500 s | equal-power crossfade, 250 ms pre-roll overlap-added into the loop tail (loop length unchanged: 8.0000 s) | gain -18.01 dB, set by measurement so the RMS over the loop is -35.00 dBFS | web file only: loop padded with 2048 samples of its own cyclic continuation at any edge it touches (excluded from the index loop range)",
+  "edits": [
+    "decode to 48 kHz mono float, channels averaged",
+    "layer 1 (bsb-0636): low-pass 4000 Hz, 12 dB/oct (second-order Butterworth, causal)",
+    "layer 1 (bsb-0636): cut 8.000 s from 125.500 s",
+    "equal-power crossfade, 250 ms pre-roll overlap-added into the loop tail (loop length unchanged: 8.0000 s)",
+    "gain -18.01 dB, set by measurement so the RMS over the loop is -35.00 dBFS",
+    "web file only: loop padded with 2048 samples of its own cyclic continuation at any edge it touches (excluded from the index loop range)"
+  ],
+  "made_by": {
+    "repo": null,
+    "script": "assets/tools/cut.py",
+    "sha256": "bf9b28fb3b0832b437c48188acbd72691790dbbdc1ff29b23048c2f4200ab470",
+    "selection": "assets/selection.json",
+    "selection_sha256": "99fae4e6c986e1bd6d02b669de346cb9e136c14af5195dd075c5b22d83b2798a"
+  },
+  "verdicts": [],
+  "used_by": [
+    {
+      "project": "underground",
+      "where": "src/audio",
+      "since": "19Dec26s"
+    }
+  ],
+  "design_notes": "Run this bed's two reads at equal rates (narrow lines near 171 Hz and 604 Hz).",
+  "selection_status": "firm"
+}

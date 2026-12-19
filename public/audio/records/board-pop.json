@@ -1,0 +1,64 @@
+{
+  "id": "board-pop",
+  "name": "Board pop",
+  "kind": "oneshot",
+  "seconds": 0.2,
+  "loudness": {
+    "value": -40.66,
+    "unit": "LUFS, the loudest 400 ms of master.wav",
+    "filter": "fourth-order Butterworth high-pass at 350 Hz, standing in for a phone speaker (the estate-sounds ruler)",
+    "integrated_lufs": -37.61,
+    "rms_dbfs": -39.49,
+    "rms_measured_over": "whole file",
+    "sample_peak_dbfs": -14.0,
+    "true_peak_dbtp": -13.87,
+    "level_db_target": -14,
+    "level_db_written": -14,
+    "ceiling_limited": false
+  },
+  "source": [
+    {
+      "page": "https://bigsoundbank.com/parisian-skate-park-ambience-1-s3543.html",
+      "title": "Parisian Skate Park Ambience #1",
+      "maker": "Joseph SARDIN",
+      "candidate": "bsb-3543",
+      "file": "3543.flac",
+      "download": "https://bigsoundbank.com/UPLOAD/flac/3543.flac",
+      "licence": "CC0 1.0"
+    }
+  ],
+  "licence": {
+    "name": "CC0 1.0",
+    "wording": "License CC0 (public domain): Free and royalty-free; site licence page: 'Creative Commons CC0 1.0 Universal ... Use, including for commercial purposes. Without any restrictions.'",
+    "page": "https://bigsoundbank.com/licenses.html",
+    "date_checked": "2026-12-19",
+    "kept": "Wording as read on the source page (candidates.json); originals on the NAS."
+  },
+  "original_sha256": [
+    "bf5107789525fa8b02c76ce62aa23f9f566ff1a66329be7225f4c52869810e76"
+  ],
+  "original_path": [
+    "/Volumes/PROJECT/BACKUPS/underground-audio/originals/bsb-3543/3543.flac"
+  ],
+  "changes": "layer 1 (bsb-3543): cut 0.200 s from 4.205 s; fade in 5 ms, fade out 40 ms; gain -8.87 dB, set by measurement so the sample peak is -14.00 dBFS",
+  "edits": [
+    "decode to 48 kHz mono float, channels averaged",
+    "layer 1 (bsb-3543): cut 0.200 s from 4.205 s; fade in 5 ms, fade out 40 ms; gain -8.87 dB, set by measurement so the sample peak is -14.00 dBFS"
+  ],
+  "made_by": {
+    "repo": null,
+    "script": "assets/tools/cut.py",
+    "sha256": "bf9b28fb3b0832b437c48188acbd72691790dbbdc1ff29b23048c2f4200ab470",
+    "selection": "assets/selection.json",
+    "selection_sha256": "99fae4e6c986e1bd6d02b669de346cb9e136c14af5195dd075c5b22d83b2798a"
+  },
+  "verdicts": [],
+  "used_by": [
+    {
+      "project": "underground",
+      "where": "src/audio",
+      "since": "19Dec26s"
+    }
+  ],
+  "selection_status": "provisional"
+}

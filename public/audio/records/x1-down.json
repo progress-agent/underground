@@ -1,0 +1,75 @@
+{
+  "id": "x1-down",
+  "name": "Crossing down: crunch and thud",
+  "kind": "oneshot",
+  "seconds": 1.2,
+  "loudness": {
+    "value": -31.0,
+    "unit": "LUFS, the loudest 400 ms of master.wav",
+    "filter": "fourth-order Butterworth high-pass at 350 Hz, standing in for a phone speaker (the estate-sounds ruler)",
+    "integrated_lufs": -29.96,
+    "rms_dbfs": -33.72,
+    "rms_measured_over": "whole file",
+    "sample_peak_dbfs": -8.0,
+    "true_peak_dbtp": -7.67,
+    "level_db_target": -8,
+    "level_db_written": -8,
+    "ceiling_limited": false
+  },
+  "source": [
+    {
+      "page": "https://bigsoundbank.com/dig-with-a-shovel-s1305.html",
+      "title": "Dig With a Shovel",
+      "maker": "Joseph SARDIN",
+      "candidate": "bsb-1305",
+      "file": "1305.flac",
+      "download": "https://bigsoundbank.com/UPLOAD/flac/1305.flac",
+      "licence": "CC0 1.0"
+    },
+    {
+      "page": "https://bigsoundbank.com/jumping-on-concrete-1-s1835.html",
+      "title": "Jumping on concrete #1",
+      "maker": "Joseph SARDIN",
+      "candidate": "bsb-1835",
+      "file": "1835.flac",
+      "download": "https://bigsoundbank.com/UPLOAD/flac/1835.flac",
+      "licence": "CC0 1.0"
+    }
+  ],
+  "licence": {
+    "name": "CC0 1.0",
+    "wording": "License CC0 (public domain): Free and royalty-free; site licence page: 'Creative Commons CC0 1.0 Universal ... Use, including for commercial purposes. Without any restrictions.'",
+    "page": "https://bigsoundbank.com/licenses.html",
+    "date_checked": "2026-12-19",
+    "kept": "Wording as read on the source page (candidates.json); originals on the NAS."
+  },
+  "original_sha256": [
+    "d6754a141086da60ef3a1f572b3a21e7c443b8801767656aac0a6260da20635b",
+    "9480228048a9a425904f6b9929b419874cbd8fcdf8fd93e5d5ba9a4114b1a38b"
+  ],
+  "original_path": [
+    "/Volumes/PROJECT/BACKUPS/underground-audio/originals/bsb-1305/1305.flac",
+    "/Volumes/PROJECT/BACKUPS/underground-audio/originals/bsb-1835/1835.flac"
+  ],
+  "changes": "layer 1 (bsb-1305): low-pass 6000 Hz, 12 dB/oct (second-order Butterworth, causal); layer 1 (bsb-1305): cut 1.200 s from 63.530 s; layer 2 (bsb-1835): low-pass 250 Hz, 12 dB/oct (second-order Butterworth, causal); layer 2 (bsb-1835): cut 0.300 s from 0.950 s; layer 2 placed so its peak falls 0.030 s into the mix (offset -972 samples); layer 2 scaled so its peak is -4 dB relative to layer 1's peak; layers summed; fade in 5 ms, fade out 200 ms; gain -6.51 dB, set by measurement so the sample peak is -8.00 dBFS",
+  "edits": [
+    "decode to 48 kHz mono float, channels averaged",
+    "layer 1 (bsb-1305): low-pass 6000 Hz, 12 dB/oct (second-order Butterworth, causal); layer 1 (bsb-1305): cut 1.200 s from 63.530 s; layer 2 (bsb-1835): low-pass 250 Hz, 12 dB/oct (second-order Butterworth, causal); layer 2 (bsb-1835): cut 0.300 s from 0.950 s; layer 2 placed so its peak falls 0.030 s into the mix (offset -972 samples); layer 2 scaled so its peak is -4 dB relative to layer 1's peak; layers summed; fade in 5 ms, fade out 200 ms; gain -6.51 dB, set by measurement so the sample peak is -8.00 dBFS"
+  ],
+  "made_by": {
+    "repo": null,
+    "script": "assets/tools/cut.py",
+    "sha256": "bf9b28fb3b0832b437c48188acbd72691790dbbdc1ff29b23048c2f4200ab470",
+    "selection": "assets/selection.json",
+    "selection_sha256": "99fae4e6c986e1bd6d02b669de346cb9e136c14af5195dd075c5b22d83b2798a"
+  },
+  "verdicts": [],
+  "used_by": [
+    {
+      "project": "underground",
+      "where": "src/audio",
+      "since": "19Dec26s"
+    }
+  ],
+  "selection_status": "firm"
+}

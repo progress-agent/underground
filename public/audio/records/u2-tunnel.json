@@ -1,0 +1,69 @@
+{
+  "id": "u2-tunnel",
+  "name": "Tunnel air",
+  "kind": "loop",
+  "seconds": 6.0,
+  "loudness": {
+    "value": -38.16,
+    "unit": "LUFS, the loudest 400 ms of master.wav",
+    "filter": "fourth-order Butterworth high-pass at 350 Hz, standing in for a phone speaker (the estate-sounds ruler)",
+    "integrated_lufs": -36.55,
+    "rms_dbfs": -36.0,
+    "rms_measured_over": "loop region",
+    "sample_peak_dbfs": -22.53,
+    "true_peak_dbtp": -22.49,
+    "level_db_target": -36,
+    "level_db_written": -36,
+    "ceiling_limited": false
+  },
+  "source": [
+    {
+      "page": "https://bigsoundbank.com/metro-stopping-and-starting-2-s3041.html",
+      "title": "Metro: Stopping and starting #2",
+      "maker": "Joseph SARDIN",
+      "candidate": "bsb-3041",
+      "file": "3041.flac",
+      "download": "https://bigsoundbank.com/UPLOAD/flac/3041.flac",
+      "licence": "CC0 1.0"
+    }
+  ],
+  "licence": {
+    "name": "CC0 1.0",
+    "wording": "License CC0 (public domain): Free and royalty-free; site licence page: 'Creative Commons CC0 1.0 Universal ... Use, including for commercial purposes. Without any restrictions.'",
+    "page": "https://bigsoundbank.com/licenses.html",
+    "date_checked": "2026-12-19",
+    "kept": "Wording as read on the source page (candidates.json); originals on the NAS."
+  },
+  "original_sha256": [
+    "ea5ea05ae9145bee8a47752bae2060fd035f7fe17b7a9d1a180ee9b55a8618b6"
+  ],
+  "original_path": [
+    "/Volumes/PROJECT/BACKUPS/underground-audio/originals/bsb-3041/3041.flac"
+  ],
+  "changes": "layer 1 (bsb-3041): cut 6.000 s from 58.500 s | linear gain ramp +0 dB to +2 dB across the window (flattens the decay) | equal-power crossfade, 300 ms pre-roll overlap-added into the loop tail (loop length unchanged: 6.0000 s) | gain +2.38 dB, set by measurement so the RMS over the loop is -36.00 dBFS | web file only: loop padded with 2048 samples of its own cyclic continuation at any edge it touches (excluded from the index loop range)",
+  "edits": [
+    "decode to 48 kHz mono float, channels averaged",
+    "layer 1 (bsb-3041): cut 6.000 s from 58.500 s",
+    "linear gain ramp +0 dB to +2 dB across the window (flattens the decay)",
+    "equal-power crossfade, 300 ms pre-roll overlap-added into the loop tail (loop length unchanged: 6.0000 s)",
+    "gain +2.38 dB, set by measurement so the RMS over the loop is -36.00 dBFS",
+    "web file only: loop padded with 2048 samples of its own cyclic continuation at any edge it touches (excluded from the index loop range)"
+  ],
+  "made_by": {
+    "repo": null,
+    "script": "assets/tools/cut.py",
+    "sha256": "bf9b28fb3b0832b437c48188acbd72691790dbbdc1ff29b23048c2f4200ab470",
+    "selection": "assets/selection.json",
+    "selection_sha256": "99fae4e6c986e1bd6d02b669de346cb9e136c14af5195dd075c5b22d83b2798a"
+  },
+  "verdicts": [],
+  "used_by": [
+    {
+      "project": "underground",
+      "where": "src/audio",
+      "since": "19Dec26s"
+    }
+  ],
+  "design_notes": "Equal rates for the dual read. Nothing after the window may be used (thump at 64.6 s).",
+  "selection_status": "firm"
+}

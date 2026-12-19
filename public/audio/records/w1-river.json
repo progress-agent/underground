@@ -1,0 +1,78 @@
+{
+  "id": "w1-river",
+  "name": "River lapping (the Thames at Greenwich)",
+  "kind": "loop",
+  "seconds": 6.0,
+  "loudness": {
+    "value": -25.02,
+    "unit": "LUFS, the loudest 400 ms of master.wav",
+    "filter": "fourth-order Butterworth high-pass at 350 Hz, standing in for a phone speaker (the estate-sounds ruler)",
+    "integrated_lufs": -27.25,
+    "rms_dbfs": -28.0,
+    "rms_measured_over": "loop region",
+    "sample_peak_dbfs": -12.49,
+    "true_peak_dbtp": -12.49,
+    "level_db_target": -28,
+    "level_db_written": -28,
+    "ceiling_limited": false
+  },
+  "source": [
+    {
+      "page": "https://archive.org/details/aporee_34867_40081",
+      "title": "Greenwich, UK - Pigeons Nesting by the Lapping Thames",
+      "maker": "Sylvia Shale",
+      "candidate": "ia-ap-34867_40081",
+      "file": "PigeonsNestingbytheLappingThames.mp3",
+      "download": "https://archive.org/download/aporee_34867_40081/PigeonsNestingbytheLappingThames.mp3",
+      "licence": "CC BY 3.0"
+    }
+  ],
+  "licence": {
+    "name": "CC BY 3.0",
+    "wording": "Internet Archive item metadata field licenseurl = http://creativecommons.org/licenses/by/3.0/ (Creative Commons Attribution 3.0); item is a Radio Aporee upload. Read from https://archive.org/metadata/aporee_34867_40081 on 19Dec26s. Saved beside the file as _licence-evidence-ia-metadata.json.",
+    "page": "http://creativecommons.org/licenses/by/3.0/",
+    "date_checked": "2026-12-19",
+    "kept": "Wording as read on the source page (candidates.json); originals on the NAS.",
+    "credit_required": true
+  },
+  "original_sha256": [
+    "66e8201e0520b5be0b074559468749a088e8461a855c1d0dabda72ab55c7d89e"
+  ],
+  "original_path": [
+    "/Volumes/PROJECT/BACKUPS/underground-audio/originals/ia-ap-34867_40081/PigeonsNestingbytheLappingThames.mp3"
+  ],
+  "changes": "layer 1 (ia-ap-34867_40081): high-pass 150 Hz, 12 dB/oct (second-order Butterworth, causal) | layer 1 (ia-ap-34867_40081): low-pass 3000 Hz, 12 dB/oct (second-order Butterworth, causal) | layer 1 (ia-ap-34867_40081): cut 6.000 s from 443.000 s | equal-power crossfade, 300 ms post-roll overlap-added into the loop head (loop length unchanged: 6.0000 s) | gain +0.64 dB, set by measurement so the RMS over the loop is -28.00 dBFS | web file only: loop padded with 2048 samples of its own cyclic continuation at any edge it touches (excluded from the index loop range)",
+  "edits": [
+    "decode to 48 kHz mono float, channels averaged",
+    "layer 1 (ia-ap-34867_40081): high-pass 150 Hz, 12 dB/oct (second-order Butterworth, causal)",
+    "layer 1 (ia-ap-34867_40081): low-pass 3000 Hz, 12 dB/oct (second-order Butterworth, causal)",
+    "layer 1 (ia-ap-34867_40081): cut 6.000 s from 443.000 s",
+    "equal-power crossfade, 300 ms post-roll overlap-added into the loop head (loop length unchanged: 6.0000 s)",
+    "gain +0.64 dB, set by measurement so the RMS over the loop is -28.00 dBFS",
+    "web file only: loop padded with 2048 samples of its own cyclic continuation at any edge it touches (excluded from the index loop range)"
+  ],
+  "made_by": {
+    "repo": null,
+    "script": "assets/tools/cut.py",
+    "sha256": "bf9b28fb3b0832b437c48188acbd72691790dbbdc1ff29b23048c2f4200ab470",
+    "selection": "assets/selection.json",
+    "selection_sha256": "99fae4e6c986e1bd6d02b669de346cb9e136c14af5195dd075c5b22d83b2798a"
+  },
+  "verdicts": [],
+  "used_by": [
+    {
+      "project": "underground",
+      "where": "src/audio",
+      "since": "19Dec26s"
+    }
+  ],
+  "attribution": [
+    {
+      "credit": "\"Greenwich, UK - Pigeons Nesting by the Lapping Thames\" by Sylvia Shale, http://creativecommons.org/licenses/by/3.0/ (via Radio Aporee / Internet Archive, https://archive.org/details/aporee_34867_40081)",
+      "changes": "6 s excerpt, mono, filtered (150 Hz to 3 kHz), level changed, looped",
+      "source_candidate": "ia-ap-34867_40081"
+    }
+  ],
+  "note": "Event limit 5 dB for this id only (laps are events), per selection.md.",
+  "selection_status": "provisional"
+}

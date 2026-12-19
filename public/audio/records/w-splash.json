@@ -1,0 +1,64 @@
+{
+  "id": "w-splash",
+  "name": "Splash",
+  "kind": "oneshot",
+  "seconds": 1.0,
+  "loudness": {
+    "value": -36.04,
+    "unit": "LUFS, the loudest 400 ms of master.wav",
+    "filter": "fourth-order Butterworth high-pass at 350 Hz, standing in for a phone speaker (the estate-sounds ruler)",
+    "integrated_lufs": -37.37,
+    "rms_dbfs": -34.94,
+    "rms_measured_over": "whole file",
+    "sample_peak_dbfs": -10.0,
+    "true_peak_dbtp": -9.99,
+    "level_db_target": -10,
+    "level_db_written": -10,
+    "ceiling_limited": false
+  },
+  "source": [
+    {
+      "page": "https://bigsoundbank.com/splash-big-2-s1520.html",
+      "title": "Splash, big #2",
+      "maker": "Joseph SARDIN",
+      "candidate": "bsb-1520",
+      "file": "1520.flac",
+      "download": "https://bigsoundbank.com/UPLOAD/flac/1520.flac",
+      "licence": "CC0 1.0"
+    }
+  ],
+  "licence": {
+    "name": "CC0 1.0",
+    "wording": "License CC0 (public domain): Free and royalty-free; site licence page: 'Creative Commons CC0 1.0 Universal ... Use, including for commercial purposes. Without any restrictions.'",
+    "page": "https://bigsoundbank.com/licenses.html",
+    "date_checked": "2026-12-19",
+    "kept": "Wording as read on the source page (candidates.json); originals on the NAS."
+  },
+  "original_sha256": [
+    "27b0aafc69c9766553ee5228cd84d1b911c9dd9da2479fe8a1b2f5d542d05b5c"
+  ],
+  "original_path": [
+    "/Volumes/PROJECT/BACKUPS/underground-audio/originals/bsb-1520/1520.flac"
+  ],
+  "changes": "layer 1 (bsb-1520): cut 1.000 s from 0.360 s; fade in 5 ms, fade out 250 ms; gain -0.72 dB, set by measurement so the sample peak is -10.00 dBFS",
+  "edits": [
+    "decode to 48 kHz mono float, channels averaged",
+    "layer 1 (bsb-1520): cut 1.000 s from 0.360 s; fade in 5 ms, fade out 250 ms; gain -0.72 dB, set by measurement so the sample peak is -10.00 dBFS"
+  ],
+  "made_by": {
+    "repo": null,
+    "script": "assets/tools/cut.py",
+    "sha256": "bf9b28fb3b0832b437c48188acbd72691790dbbdc1ff29b23048c2f4200ab470",
+    "selection": "assets/selection.json",
+    "selection_sha256": "99fae4e6c986e1bd6d02b669de346cb9e136c14af5195dd075c5b22d83b2798a"
+  },
+  "verdicts": [],
+  "used_by": [
+    {
+      "project": "underground",
+      "where": "src/audio",
+      "since": "19Dec26s"
+    }
+  ],
+  "selection_status": "provisional"
+}

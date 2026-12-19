@@ -1,0 +1,66 @@
+{
+  "id": "spot-birds",
+  "name": "Bird calls",
+  "kind": "set",
+  "seconds": 2.45,
+  "loudness": {
+    "value": -46.84,
+    "unit": "LUFS, the loudest 400 ms of master.wav",
+    "filter": "fourth-order Butterworth high-pass at 350 Hz, standing in for a phone speaker (the estate-sounds ruler)",
+    "integrated_lufs": -51.07,
+    "rms_dbfs": -54.47,
+    "rms_measured_over": "whole file",
+    "sample_peak_dbfs": -34.0,
+    "true_peak_dbtp": -33.8,
+    "level_db_target": -34,
+    "level_db_written": -34,
+    "ceiling_limited": false
+  },
+  "source": [
+    {
+      "page": "https://bigsoundbank.com/apartment-open-window-s2388.html",
+      "title": "Apartment open window",
+      "maker": "Joseph SARDIN",
+      "candidate": "bsb-2388",
+      "file": "2388.flac",
+      "download": "https://bigsoundbank.com/UPLOAD/flac/2388.flac",
+      "licence": "CC0 1.0"
+    }
+  ],
+  "licence": {
+    "name": "CC0 1.0",
+    "wording": "License CC0 (public domain): Free and royalty-free; site licence page: 'Creative Commons CC0 1.0 Universal ... Use, including for commercial purposes. Without any restrictions.'",
+    "page": "https://bigsoundbank.com/licenses.html",
+    "date_checked": "2026-12-19",
+    "kept": "Wording as read on the source page (candidates.json); originals on the NAS."
+  },
+  "original_sha256": [
+    "31f6b658d994ea9955b7a7591fdda5f702c09a0bf3c9ef7bc095fb9410c1a4ac"
+  ],
+  "original_path": [
+    "/Volumes/PROJECT/BACKUPS/underground-audio/originals/bsb-2388/2388.flac"
+  ],
+  "changes": "variant 1: layer 1 (bsb-2388): high-pass 2000 Hz, 12 dB/oct (second-order Butterworth, causal); layer 1 (bsb-2388): cut 1.200 s from 130.350 s; fade in 30 ms, fade out 150 ms; gain -11.68 dB, set by measurement so the sample peak is -34.00 dBFS | variant 2: layer 1 (bsb-2388): high-pass 2000 Hz, 12 dB/oct (second-order Butterworth, causal); layer 1 (bsb-2388): cut 1.200 s from 131.750 s; fade in 30 ms, fade out 150 ms; gain -12.65 dB, set by measurement so the sample peak is -34.00 dBFS | variants laid end to end with 50 ms silence between them",
+  "edits": [
+    "decode to 48 kHz mono float, channels averaged",
+    "variant 1: layer 1 (bsb-2388): high-pass 2000 Hz, 12 dB/oct (second-order Butterworth, causal); layer 1 (bsb-2388): cut 1.200 s from 130.350 s; fade in 30 ms, fade out 150 ms; gain -11.68 dB, set by measurement so the sample peak is -34.00 dBFS",
+    "variant 2: layer 1 (bsb-2388): high-pass 2000 Hz, 12 dB/oct (second-order Butterworth, causal); layer 1 (bsb-2388): cut 1.200 s from 131.750 s; fade in 30 ms, fade out 150 ms; gain -12.65 dB, set by measurement so the sample peak is -34.00 dBFS",
+    "variants laid end to end with 50 ms silence between them"
+  ],
+  "made_by": {
+    "repo": null,
+    "script": "assets/tools/cut.py",
+    "sha256": "bf9b28fb3b0832b437c48188acbd72691790dbbdc1ff29b23048c2f4200ab470",
+    "selection": "assets/selection.json",
+    "selection_sha256": "99fae4e6c986e1bd6d02b669de346cb9e136c14af5195dd075c5b22d83b2798a"
+  },
+  "verdicts": [],
+  "used_by": [
+    {
+      "project": "underground",
+      "where": "src/audio",
+      "since": "19Dec26s"
+    }
+  ],
+  "selection_status": "provisional"
+}

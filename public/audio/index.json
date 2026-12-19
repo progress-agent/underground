@@ -1,0 +1,499 @@
+{
+  "version": 1,
+  "sampleRate": 48000,
+  "sounds": {
+    "s1-street": {
+      "file": "s1-street.m4a",
+      "seconds": 8.08533,
+      "kind": "loop",
+      "loop": [
+        0.04267,
+        8.04267
+      ],
+      "segments": null,
+      "peakAt": null,
+      "levelDb": -36,
+      "licence": "CC BY 3.0",
+      "record": "records/s1-street.json"
+    },
+    "s2-rooftop": {
+      "file": "s2-rooftop.m4a",
+      "seconds": 6.08533,
+      "kind": "loop",
+      "loop": [
+        0.04267,
+        6.04267
+      ],
+      "segments": null,
+      "peakAt": null,
+      "levelDb": -39,
+      "licence": "CC0 1.0",
+      "record": "records/s2-rooftop.json"
+    },
+    "s3-highair": {
+      "file": "s3-highair.m4a",
+      "seconds": 6.08533,
+      "kind": "loop",
+      "loop": [
+        0.04267,
+        6.04267
+      ],
+      "segments": null,
+      "peakAt": null,
+      "levelDb": -42,
+      "licence": "CC BY 3.0",
+      "record": "records/s3-highair.json"
+    },
+    "spot-car": {
+      "file": "spot-car.m4a",
+      "seconds": 2.0,
+      "kind": "oneshot",
+      "loop": null,
+      "segments": null,
+      "peakAt": null,
+      "levelDb": -30,
+      "licence": "CC0 1.0",
+      "record": "records/spot-car.json"
+    },
+    "spot-birds": {
+      "file": "spot-birds.m4a",
+      "seconds": 2.45,
+      "kind": "set",
+      "loop": null,
+      "segments": [
+        [
+          0.0,
+          1.2
+        ],
+        [
+          1.25,
+          1.2
+        ]
+      ],
+      "peakAt": null,
+      "levelDb": -34,
+      "licence": "CC0 1.0",
+      "record": "records/spot-birds.json"
+    },
+    "u1-earth": {
+      "file": "u1-earth.m4a",
+      "seconds": 8.08533,
+      "kind": "loop",
+      "loop": [
+        0.04267,
+        8.04267
+      ],
+      "segments": null,
+      "peakAt": null,
+      "levelDb": -35,
+      "licence": "CC0 1.0",
+      "record": "records/u1-earth.json"
+    },
+    "u2-tunnel": {
+      "file": "u2-tunnel.m4a",
+      "seconds": 6.08533,
+      "kind": "loop",
+      "loop": [
+        0.04267,
+        6.04267
+      ],
+      "segments": null,
+      "peakAt": null,
+      "levelDb": -36,
+      "licence": "CC0 1.0",
+      "record": "records/u2-tunnel.json"
+    },
+    "u3-chalk": {
+      "file": "u3-chalk.m4a",
+      "seconds": 5.08533,
+      "kind": "loop",
+      "loop": [
+        0.04267,
+        5.04267
+      ],
+      "segments": null,
+      "peakAt": null,
+      "levelDb": -46,
+      "licence": "CC0 1.0",
+      "record": "records/u3-chalk.json"
+    },
+    "u5-drips": {
+      "file": "u5-drips.m4a",
+      "seconds": 0.85,
+      "kind": "set",
+      "loop": null,
+      "segments": [
+        [
+          0.0,
+          0.4
+        ],
+        [
+          0.45,
+          0.4
+        ]
+      ],
+      "peakAt": null,
+      "levelDb": -30,
+      "licence": "CC0 1.0",
+      "record": "records/u5-drips.json"
+    },
+    "x1-down": {
+      "file": "x1-down.m4a",
+      "seconds": 1.2,
+      "kind": "oneshot",
+      "loop": null,
+      "segments": null,
+      "peakAt": null,
+      "levelDb": -8,
+      "licence": "CC0 1.0",
+      "record": "records/x1-down.json"
+    },
+    "x2-up": {
+      "file": "x2-up.m4a",
+      "seconds": 0.8,
+      "kind": "oneshot",
+      "loop": null,
+      "segments": null,
+      "peakAt": null,
+      "levelDb": -12,
+      "licence": "CC0 1.0",
+      "record": "records/x2-up.json"
+    },
+    "x3-chalk": {
+      "file": "x3-chalk.m4a",
+      "seconds": 1.5,
+      "kind": "oneshot",
+      "loop": null,
+      "segments": null,
+      "peakAt": null,
+      "levelDb": -6,
+      "licence": "CC0 1.0",
+      "record": "records/x3-chalk.json"
+    },
+    "t1-tunnel-roll": {
+      "file": "t1-tunnel-roll.m4a",
+      "seconds": 4.08533,
+      "kind": "loop",
+      "loop": [
+        0.04267,
+        4.04267
+      ],
+      "segments": null,
+      "peakAt": null,
+      "levelDb": -13.8,
+      "licence": "CC0 1.0",
+      "record": "records/t1-tunnel-roll.json"
+    },
+    "t2-open-roll": {
+      "file": "t2-open-roll.m4a",
+      "seconds": 3.79533,
+      "kind": "loop",
+      "loop": [
+        0.04267,
+        3.75267
+      ],
+      "segments": null,
+      "peakAt": null,
+      "levelDb": -15.1,
+      "licence": "CC0 1.0",
+      "record": "records/t2-open-roll.json"
+    },
+    "t3-passby": {
+      "file": "t3-passby.m4a",
+      "seconds": 2.2,
+      "kind": "oneshot",
+      "loop": null,
+      "segments": null,
+      "peakAt": 0.944,
+      "levelDb": -3,
+      "licence": "CC0 1.0",
+      "record": "records/t3-passby.json"
+    },
+    "w1-river": {
+      "file": "w1-river.m4a",
+      "seconds": 6.08533,
+      "kind": "loop",
+      "loop": [
+        0.04267,
+        6.04267
+      ],
+      "segments": null,
+      "peakAt": null,
+      "levelDb": -28,
+      "licence": "CC BY 3.0",
+      "record": "records/w1-river.json"
+    },
+    "w2-underwater": {
+      "file": "w2-underwater.m4a",
+      "seconds": 5.08533,
+      "kind": "loop",
+      "loop": [
+        0.04267,
+        5.04267
+      ],
+      "segments": null,
+      "peakAt": null,
+      "levelDb": -34,
+      "licence": "CC BY 3.0",
+      "record": "records/w2-underwater.json"
+    },
+    "w-splash": {
+      "file": "w-splash.m4a",
+      "seconds": 1.0,
+      "kind": "oneshot",
+      "loop": null,
+      "segments": null,
+      "peakAt": null,
+      "levelDb": -10,
+      "licence": "CC0 1.0",
+      "record": "records/w-splash.json"
+    },
+    "w-strokes": {
+      "file": "w-strokes.m4a",
+      "seconds": 1.6,
+      "kind": "set",
+      "loop": null,
+      "segments": [
+        [
+          0.0,
+          0.5
+        ],
+        [
+          0.55,
+          0.5
+        ],
+        [
+          1.1,
+          0.5
+        ]
+      ],
+      "peakAt": null,
+      "levelDb": -20,
+      "licence": "CC0 1.0",
+      "record": "records/w-strokes.json"
+    },
+    "w-climb": {
+      "file": "w-climb.m4a",
+      "seconds": 1.0,
+      "kind": "oneshot",
+      "loop": null,
+      "segments": null,
+      "peakAt": null,
+      "levelDb": -22,
+      "licence": "CC0 1.0",
+      "record": "records/w-climb.json"
+    },
+    "steps-hard": {
+      "file": "steps-hard.m4a",
+      "seconds": 1.45,
+      "kind": "set",
+      "loop": null,
+      "segments": [
+        [
+          0.0,
+          0.25
+        ],
+        [
+          0.3,
+          0.25
+        ],
+        [
+          0.6,
+          0.25
+        ],
+        [
+          0.9,
+          0.25
+        ],
+        [
+          1.2,
+          0.25
+        ]
+      ],
+      "peakAt": null,
+      "levelDb": -20,
+      "licence": "CC0 1.0",
+      "record": "records/steps-hard.json"
+    },
+    "steps-grass": {
+      "file": "steps-grass.m4a",
+      "seconds": 1.35,
+      "kind": "set",
+      "loop": null,
+      "segments": [
+        [
+          0.0,
+          0.3
+        ],
+        [
+          0.35,
+          0.3
+        ],
+        [
+          0.7,
+          0.3
+        ],
+        [
+          1.05,
+          0.3
+        ]
+      ],
+      "peakAt": null,
+      "levelDb": -24,
+      "licence": "CC0 1.0",
+      "record": "records/steps-grass.json"
+    },
+    "steps-station": {
+      "file": "steps-station.m4a",
+      "seconds": 1.45,
+      "kind": "set",
+      "loop": null,
+      "segments": [
+        [
+          0.0,
+          0.45
+        ],
+        [
+          0.5,
+          0.45
+        ],
+        [
+          1.0,
+          0.45
+        ]
+      ],
+      "peakAt": null,
+      "levelDb": -18,
+      "licence": "CC0 1.0",
+      "record": "records/steps-station.json"
+    },
+    "steps-wade": {
+      "file": "steps-wade.m4a",
+      "seconds": 1.6,
+      "kind": "set",
+      "loop": null,
+      "segments": [
+        [
+          0.0,
+          0.5
+        ],
+        [
+          0.55,
+          0.5
+        ],
+        [
+          1.1,
+          0.5
+        ]
+      ],
+      "peakAt": null,
+      "levelDb": -18,
+      "licence": "CC0 1.0",
+      "record": "records/steps-wade.json"
+    },
+    "board-roll": {
+      "file": "board-roll.m4a",
+      "seconds": 3.08533,
+      "kind": "loop",
+      "loop": [
+        0.04267,
+        3.04267
+      ],
+      "segments": null,
+      "peakAt": null,
+      "levelDb": -26,
+      "licence": "CC BY 3.0",
+      "record": "records/board-roll.json"
+    },
+    "board-push": {
+      "file": "board-push.m4a",
+      "seconds": 0.75,
+      "kind": "set",
+      "loop": null,
+      "segments": [
+        [
+          0.0,
+          0.35
+        ],
+        [
+          0.4,
+          0.35
+        ]
+      ],
+      "peakAt": null,
+      "levelDb": -18,
+      "licence": "CC BY 3.0",
+      "record": "records/board-push.json"
+    },
+    "board-land": {
+      "file": "board-land.m4a",
+      "seconds": 0.85,
+      "kind": "set",
+      "loop": null,
+      "segments": [
+        [
+          0.0,
+          0.4
+        ],
+        [
+          0.45,
+          0.4
+        ]
+      ],
+      "peakAt": null,
+      "levelDb": -12,
+      "licence": "CC BY 3.0",
+      "record": "records/board-land.json"
+    },
+    "board-pop": {
+      "file": "board-pop.m4a",
+      "seconds": 0.2,
+      "kind": "oneshot",
+      "loop": null,
+      "segments": null,
+      "peakAt": null,
+      "levelDb": -14,
+      "licence": "CC0 1.0",
+      "record": "records/board-pop.json"
+    },
+    "board-tick": {
+      "file": "board-tick.m4a",
+      "seconds": 0.1,
+      "kind": "oneshot",
+      "loop": null,
+      "segments": null,
+      "peakAt": null,
+      "levelDb": -24,
+      "licence": "CC0 1.0",
+      "record": "records/board-tick.json"
+    },
+    "drone": {
+      "file": "drone.m4a",
+      "seconds": 3.08533,
+      "kind": "loop",
+      "loop": [
+        0.04267,
+        3.04267
+      ],
+      "segments": null,
+      "peakAt": null,
+      "levelDb": -22,
+      "licence": "CC0 1.0",
+      "record": "records/drone.json"
+    },
+    "burner": {
+      "file": "burner.m4a",
+      "seconds": 3.04267,
+      "kind": "loop",
+      "loop": [
+        0.3,
+        3.0
+      ],
+      "segments": null,
+      "peakAt": null,
+      "levelDb": -18,
+      "licence": "CC0 1.0",
+      "record": "records/burner.json"
+    }
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "id": "s2-rooftop",
+  "name": "Rooftop bed",
+  "kind": "loop",
+  "seconds": 6.0,
+  "loudness": {
+    "value": -40.98,
+    "unit": "LUFS, the loudest 400 ms of master.wav",
+    "filter": "fourth-order Butterworth high-pass at 350 Hz, standing in for a phone speaker (the estate-sounds ruler)",
+    "integrated_lufs": -40.06,
+    "rms_dbfs": -39.0,
+    "rms_measured_over": "loop region",
+    "sample_peak_dbfs": -24.78,
+    "true_peak_dbtp": -24.77,
+    "level_db_target": -39,
+    "level_db_written": -39,
+    "ceiling_limited": false
+  },
+  "source": [
+    {
+      "page": "https://bigsoundbank.com/paris-by-night-s0680.html",
+      "title": "Paris by Night",
+      "maker": "Joseph SARDIN",
+      "candidate": "bsb-0680",
+      "file": "0680.wav",
+      "download": "https://bigsoundbank.com/UPLOAD/bwf-en/0680.wav",
+      "licence": "CC0 1.0"
+    }
+  ],
+  "licence": {
+    "name": "CC0 1.0",
+    "wording": "License CC0 (public domain): Free and royalty-free; site licence page: 'Creative Commons CC0 1.0 Universal ... Use, including for commercial purposes. Without any restrictions.'",
+    "page": "https://bigsoundbank.com/licenses.html",
+    "date_checked": "2026-12-19",
+    "kept": "Wording as read on the source page (candidates.json); originals on the NAS."
+  },
+  "original_sha256": [
+    "c6287cf7d795808a2d9669c343d65f27529463e35b6c9f9245288f989ef952f9"
+  ],
+  "original_path": [
+    "/Volumes/PROJECT/BACKUPS/underground-audio/originals/bsb-0680/0680.wav"
+  ],
+  "changes": "layer 1 (bsb-0680): low-pass 4000 Hz, 12 dB/oct (second-order Butterworth, causal) | layer 1 (bsb-0680): cut 6.000 s from 59.000 s | equal-power crossfade, 250 ms post-roll overlap-added into the loop head (loop length unchanged: 6.0000 s) | gain -2.42 dB, set by measurement so the RMS over the loop is -39.00 dBFS | web file only: loop padded with 2048 samples of its own cyclic continuation at any edge it touches (excluded from the index loop range)",
+  "edits": [
+    "decode to 48 kHz mono float, channels averaged",
+    "layer 1 (bsb-0680): low-pass 4000 Hz, 12 dB/oct (second-order Butterworth, causal)",
+    "layer 1 (bsb-0680): cut 6.000 s from 59.000 s",
+    "equal-power crossfade, 250 ms post-roll overlap-added into the loop head (loop length unchanged: 6.0000 s)",
+    "gain -2.42 dB, set by measurement so the RMS over the loop is -39.00 dBFS",
+    "web file only: loop padded with 2048 samples of its own cyclic continuation at any edge it touches (excluded from the index loop range)"
+  ],
+  "made_by": {
+    "repo": null,
+    "script": "assets/tools/cut.py",
+    "sha256": "bf9b28fb3b0832b437c48188acbd72691790dbbdc1ff29b23048c2f4200ab470",
+    "selection": "assets/selection.json",
+    "selection_sha256": "99fae4e6c986e1bd6d02b669de346cb9e136c14af5195dd075c5b22d83b2798a"
+  },
+  "verdicts": [],
+  "used_by": [
+    {
+      "project": "underground",
+      "where": "src/audio",
+      "since": "19Dec26s"
+    }
+  ],
+  "selection_status": "provisional"
+}

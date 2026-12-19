@@ -1,0 +1,64 @@
+{
+  "id": "t3-passby",
+  "name": "Train pass-by",
+  "kind": "oneshot",
+  "seconds": 2.2,
+  "loudness": {
+    "value": -14.25,
+    "unit": "LUFS, the loudest 400 ms of master.wav",
+    "filter": "fourth-order Butterworth high-pass at 350 Hz, standing in for a phone speaker (the estate-sounds ruler)",
+    "integrated_lufs": -16.54,
+    "rms_dbfs": -18.08,
+    "rms_measured_over": "whole file",
+    "sample_peak_dbfs": -3.0,
+    "true_peak_dbtp": -2.99,
+    "level_db_target": -3,
+    "level_db_written": -3,
+    "ceiling_limited": false
+  },
+  "source": [
+    {
+      "page": "https://bigsoundbank.com/passage-of-a-train-6-s3416.html",
+      "title": "Passage of a train #6",
+      "maker": "Joseph SARDIN",
+      "candidate": "bsb-3416",
+      "file": "3416.flac",
+      "download": "https://bigsoundbank.com/UPLOAD/flac/3416.flac",
+      "licence": "CC0 1.0"
+    }
+  ],
+  "licence": {
+    "name": "CC0 1.0",
+    "wording": "License CC0 (public domain): Free and royalty-free; site licence page: 'Creative Commons CC0 1.0 Universal ... Use, including for commercial purposes. Without any restrictions.'",
+    "page": "https://bigsoundbank.com/licenses.html",
+    "date_checked": "2026-12-19",
+    "kept": "Wording as read on the source page (candidates.json); originals on the NAS."
+  },
+  "original_sha256": [
+    "853080acd86133cf593ae8d417a4b86bdf8ad25226362e094f8c9cdb61a11b9c"
+  ],
+  "original_path": [
+    "/Volumes/PROJECT/BACKUPS/underground-audio/originals/bsb-3416/3416.flac"
+  ],
+  "changes": "layer 1 (bsb-3416): cut 2.200 s from 8.600 s; fade in 80 ms, fade out 1000 ms; gain -2.01 dB, set by measurement so the sample peak is -3.00 dBFS",
+  "edits": [
+    "decode to 48 kHz mono float, channels averaged",
+    "layer 1 (bsb-3416): cut 2.200 s from 8.600 s; fade in 80 ms, fade out 1000 ms; gain -2.01 dB, set by measurement so the sample peak is -3.00 dBFS"
+  ],
+  "made_by": {
+    "repo": null,
+    "script": "assets/tools/cut.py",
+    "sha256": "bf9b28fb3b0832b437c48188acbd72691790dbbdc1ff29b23048c2f4200ab470",
+    "selection": "assets/selection.json",
+    "selection_sha256": "99fae4e6c986e1bd6d02b669de346cb9e136c14af5195dd075c5b22d83b2798a"
+  },
+  "verdicts": [],
+  "used_by": [
+    {
+      "project": "underground",
+      "where": "src/audio",
+      "since": "19Dec26s"
+    }
+  ],
+  "selection_status": "firm"
+}
